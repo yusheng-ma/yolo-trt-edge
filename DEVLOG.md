@@ -1,5 +1,24 @@
 # DEVLOG
 
+## 2026-11-25 — TensorRT FP32/FP16/INT8 engines, benchmark tool, first numbers (RTX 3090)
+- Done:
+  - `build_engine.py` (FP32 / FP16 / INT8 PTQ with entropy or minmax calibration on 512 COCO *train2017* images, seed 0; TF32 off; detailed profiling verbosity kept for the inspector), `run_benchmark.py` (CUDA events; aborts if any other process is on the GPU; NVML sampling of clocks/temp/power), TensorRT backend in `eval_coco.py`, `tools/jobmon.py` (terminal GPU/job monitor with progress + ETA).
+  - All numbers below are on the **secondary GPU (RTX 3090)**, idle during the runs. The main table will be re-measured on an idle RTX 4090. Clocks not locked (no root).
+- Numbers (COCO val2017 5000 images; latency = network only, batch 1, 640x640, input already on GPU, warmup 200, timed 1000; results/coco_eval.csv, results/benchmark.csv, results/plots/bench_*_rtx3090.png):
+  | Variant | mAP50-95 | median ms | p90 ms | throughput img/s | SM clock median MHz | power median W |
+  |---|---|---|---|---|---|---|
+  | PyTorch FP32 | 0.3930 | 3.989 | 5.020 | 247.2 | 1950 | 238.6 |
+  | PyTorch FP16 | (not evaluated) | 4.934 | 5.069 | 208.9 | 1800 | 153.6 |
+  | TensorRT FP32 | 0.3930 | 1.438 | 1.440 | 701.6 | 1950 | 337.2 |
+  | TensorRT FP16 | 0.3930 | 0.801 | 0.804 | 1276.7 | 1950 | 230.3 |
+  | TensorRT INT8 (entropy) | **0.3274** | 0.685 | 0.686 | 1475.0 | 1950 | 198.1 |
+  - Engines built at commit cdca570; mAP rows at cdca570 / cdca570-dirty / e770ad6-dirty; benchmark rows at 5b70fec. The two "-dirty" rows: the only uncommitted change at that moment was `.gitignore` (resp. `tools/jobmon.py`); the evaluation code was identical to the named commit. The dirty check now ignores `results/`.
+- Problems / surprises:
+  - **INT8 entropy PTQ loses 6.6 points mAP50-95** (0.3930 → 0.3274), far over the 1-point target, while being only ~15% faster than FP16 on this GPU (0.801 → 0.685 ms). Not yet investigated. Hypotheses to test in W2: entropy calibration clipping outliers that matter (try minmax); the output concat mixes box coordinates (0–640) with class scores (0–1) in one tensor, which a single INT8 scale cannot represent well; per-layer sensitivity will show where the loss is.
+  - PyTorch eager FP16 is *slower* than FP32 at batch 1, and FP32 latency is bimodal (~3.95 ms and ~5.0 ms clusters, see plot). Likely CPU-side kernel-launch overhead dominating at batch 1 (precision does not matter then); not verified.
+  - TensorRT 10.x marks the INT8 calibrator API (implicit quantization) as deprecated since 10.1 in favor of explicit Q/DQ quantization. Works in 10.16; to reconsider for per-layer precision control.
+- Next: INT8 minmax engine + per-layer sensitivity to find the mAP loss; re-run the full table on an idle RTX 4090; per-layer profiling (W2).
+
 ## 2026-11-25 — COCO eval pipeline, PyTorch FP32 baseline mAP, ONNX export
 - Done:
   - `scripts/common.py`: one letterbox (Ultralytics rule, fixed 640x640) + multi-label class-aware NMS (conf 0.001, IoU 0.7, max 300 det) shared by every variant.

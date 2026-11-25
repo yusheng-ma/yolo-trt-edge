@@ -1,3 +1,6 @@
 date,commit,variant,backend,precision,imgsz,n_images,conf,iou,max_det,mAP50_95,mAP50,device,versions,note
 2026-11-25,9a1e585,pytorch_fp32,pytorch,fp32,640,5000,0.001,0.7,300,0.3930,0.5512,cuda:NVIDIA GeForce RTX 3090,torch 2.13.0+cu129,"FP32, TF32 off; accuracy only (no latency)"
 2026-11-25,9a1e585,onnx_fp32,onnx,fp32,640,5000,0.001,0.7,300,0.3930,0.5512,cpu,onnxruntime 1.32.0,"onnxruntime CPU, 4 threads; export check"
+2026-11-25,cdca570,trt_yolo11n_640_fp32_rtx3090,trt,fp32,640,5000,0.001,0.7,300,0.3930,0.5512,cuda:NVIDIA GeForce RTX 3090,tensorrt 10.16.1.11,RTX 3090 engine
+2026-11-25,cdca570-dirty,trt_yolo11n_640_fp16_rtx3090,trt,fp16,640,5000,0.001,0.7,300,0.3930,0.5511,cuda:NVIDIA GeForce RTX 3090,tensorrt 10.16.1.11,RTX 3090 engine
+2026-11-25,e770ad6-dirty,trt_yolo11n_640_int8_entropy_rtx3090,trt,int8,640,5000,0.001,0.7,300,0.3274,0.4698,cuda:NVIDIA GeForce RTX 3090,tensorrt 10.16.1.11,RTX 3090 engine
