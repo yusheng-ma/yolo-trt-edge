@@ -71,6 +71,13 @@ A weekly summary is synced from this file, so keep it accurate and concise.
 
 **C. Tie them together**
 - Cost-aware mixed precision: choose which layers stay FP16 using both quantization sensitivity and the real INT8 gain (memory-bound layers gain little). Target: < 1 point mAP drop.
+  - Per layer, two inputs: **cost** = mAP drop when only that layer is INT8 (sensitivity); **gain** = latency saved by INT8 (measured with the TensorRT profiler; explained, and predicted for other GPUs, by the roofline / performance model, including reformat cost at precision boundaries).
+  - Compare four selection methods on one mAP-vs-latency Pareto plot:
+    - A. All INT8 (reference).
+    - B. Sensitivity only: keep the top-k most sensitive layers in FP16 (common practice).
+    - C. Gain only: keep the layers with the smallest INT8 gain in FP16.
+    - D. Cost-aware (ours): ILP (`scipy.optimize.milp`) minimizing latency subject to the mAP-drop budget, using both inputs. Related work to cite: HAQ (hardware-aware mixed precision), HAWQ-V3 (Hessian sensitivity + ILP).
+  - Known risk: TensorRT fuses layers and picks precisions itself; per-layer precision needs `OBEY_PRECISION_CONSTRAINTS`, and fused layers are not 1:1 with ONNX nodes. Resolve the layer mapping first in W2.
 - Outputs: benchmark table (precision × mAP × latency × throughput × GPU memory), Pareto plot, per-layer roofline plots, reproducible scripts.
 
 **Stretch (only if time allows):** interactive visualization page, multi-frame CUDA-streams pipeline, SASS check of the fused kernel, CUDA vs. OpenCV CPU preprocessing, an agent that automates part of the search, with measured gains vs. a baseline.
