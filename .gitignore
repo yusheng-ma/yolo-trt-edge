@@ -1,0 +1,48 @@
+# Private files — never commit
+machines.local.md
+edge-yolo-kickoff-prompt.md
+
+# Large files on local disk (symlinks)
+data
+data/
+engines
+engines/
+
+# Per-node local outputs
+engines_*/
+runs/
+
+# Model / engine artifacts (keep out of git; live on local disk)
+*.pt
+*.onnx
+*.engine
+*.plan
+*.trt
+*.timing_cache
+calib*.cache
+
+# Raw profiler reports (summaries go to results/ as CSV/PNG)
+*.nsys-rep
+*.qdrep
+*.qdstrm
+*.sqlite
+*.ncu-rep
+
+# Build artifacts
+build/
+cpp/build/
+*.o
+*.so
+*.a
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.ipynb_checkpoints/
+.pytest_cache/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store

@@ -1,0 +1,105 @@
+# Edge YOLO — Roofline-guided TensorRT INT8 + C++/CUDA runtime + performance model
+
+Portfolio project on edge computer-vision inference: make YOLO11n fast on an NVIDIA GPU with TensorRT (FP32/FP16/INT8 + mixed precision), write the C++/CUDA runtime, and explain the speed with a per-layer roofline and an analytical performance model.
+
+Goal: MVP done by mid-December 2026, with real measured numbers.
+
+@machines.local.md
+
+`machines.local.md` is private (git-ignored): machines, accounts, paths and personal context. Read it before running anything. Never copy its contents into committed files (README, DEVLOG, code, comments, commit messages).
+
+## Communication
+
+- Talk to me in **Traditional Chinese (繁體中文)**.
+- Code, comments, commit messages, README and DEVLOG entries: **English**.
+- I review every diff. Keep changes small and say *why* in one or two lines.
+- Before a multi-step change, show the plan first and wait for my OK.
+
+## Environment constraints
+
+- No root, no Docker. Install everything into one conda env named `edge-yolo`, defined in `env/environment.yml`.
+- Keep CUDA versions aligned: the `cuda-toolkit` (nvcc, headers) must match the CUDA major/minor that TensorRT and PyTorch are built for (CUDA 12.x). Write the chosen versions in DEVLOG.
+- **GPU hardware counters are not available** (profiling is admin-only). Do not plan on Nsight Compute metrics. Per-layer FLOPs/bytes are computed **analytically** from layer shapes. Per-layer latency comes from the TensorRT profiler, and timelines from Nsight Systems (no counters needed).
+- Large files (datasets, ONNX models, TensorRT engines, raw profiler reports) live outside the repo on local disk, symlinked as `data/` and `engines/` (both git-ignored). Paths are in `machines.local.md`.
+
+## Rules for numbers
+
+- Every number must come from an actual run. Never estimate, extrapolate or invent a number and present it as measured.
+- Every number in DEVLOG or README must point to a file in `results/` and the commit that produced it.
+- Benchmarks run only on an idle GPU (no other process on it), otherwise the numbers are invalid.
+- Benchmark protocol (record all of it with each result): warmup iterations, timed iterations, median and p90 latency, batch size, input resolution, precision, GPU name, driver/CUDA/TensorRT versions, and the GPU state during the run (SM/memory clock, temperature, power from `nvidia-smi`). Clocks cannot be locked (no root); say so in the results.
+- Time GPU work with CUDA events (or the TensorRT profiler), not wall-clock around async calls.
+- Accuracy is COCO val2017 mAP50-95 computed with `pycocotools`, the same script for every variant.
+
+## Engineering rules
+
+- Make it work end to end first, then optimize. Commit at every working step (small commits).
+- Profiling and benchmark scripts always write **CSV (+ PNG plots)** to `results/`. Do not depend on any GUI to read results.
+- Core tools are CLIs callable from scripts (and later from an agent):
+  - `build_engine` (ONNX → TensorRT engine for a given precision/config)
+  - `run_benchmark` (engine → latency/throughput CSV)
+  - `eval_coco` (engine or model → mAP CSV)
+- Pin versions in `env/environment.yml`. Note any install workaround in DEVLOG.
+- Never commit secrets, private hostnames, usernames or absolute home paths.
+
+## DEVLOG.md
+
+After each finished step, add an entry at the **top** of `DEVLOG.md`:
+
+```
+## YYYY-MM-DD — <short title>
+- Done: ...
+- Numbers: ... (results/<file>.csv, commit <sha>)
+- Problems / surprises: ...
+- Next: ...
+```
+
+A weekly summary is synced from this file, so keep it accurate and concise.
+
+## Scope
+
+**A. Inference pipeline**
+- Baseline: PyTorch YOLO11n on COCO val2017 (5k images): mAP50-95 and latency.
+- ONNX → TensorRT engines: FP32, FP16, INT8 (PTQ with entropy/minmax calibration).
+- C++ inference runtime (TensorRT C++ API) with a hand-written fused CUDA preprocessing kernel (letterbox + normalize + HWC→CHW), and GPU decode/NMS (or EfficientNMS plugin, with the trade-off written down).
+- Nsight Systems: end-to-end pre/infer/post time breakdown.
+
+**B. Architecture analysis**
+- Per-layer roofline: TensorRT profiler latency per layer; analytical FLOPs and compulsory bytes per fused layer (via the engine inspector); one roofline per precision.
+- Analytical performance model: latency ≈ max(FLOPs / peak compute, bytes / bandwidth) + overhead. Report predicted vs. measured error.
+- What-if studies: half the bandwidth, double the INT8 throughput, another GPU's specs.
+
+**C. Tie them together**
+- Cost-aware mixed precision: choose which layers stay FP16 using both quantization sensitivity and the real INT8 gain (memory-bound layers gain little). Target: < 1 point mAP drop.
+- Outputs: benchmark table (precision × mAP × latency × throughput × GPU memory), Pareto plot, per-layer roofline plots, reproducible scripts.
+
+**Stretch (only if time allows):** interactive visualization page, multi-frame CUDA-streams pipeline, SASS check of the fused kernel, CUDA vs. OpenCV CPU preprocessing, an agent that automates part of the search, with measured gains vs. a baseline.
+
+Model: **YOLO11n** (Ultralytics, AGPL-3.0 → this repo is AGPL-3.0 too).
+
+## Schedule
+
+| Week | Dates | Work |
+|---|---|---|
+| W1 | 11/24–11/30 | Env, PyTorch baseline, ONNX, TensorRT FP32/FP16/INT8, COCO eval |
+| W2 | 12/1–12/7 | Per-layer profiling, roofline, sensitivity, cost-aware mixed precision |
+| W3 | 12/8–12/14 | C++ runtime, fused CUDA preprocessing, Nsight Systems, perf-model validation + what-if |
+| W4 | 12/15–12/21 | Visualization, README, write-up |
+| Buffer | 12/22–1/3 | Polish |
+
+If time is short, cut visualization and stretch items first; keep the MVP and the performance model.
+
+## Suggested layout
+
+```
+edge-yolo/
+  CLAUDE.md  DEVLOG.md  README.md  LICENSE  .gitignore
+  machines.local.md            # private, git-ignored
+  env/environment.yml
+  scripts/      # Python CLIs: build_engine, run_benchmark, eval_coco, export_onnx
+  cpp/          # C++ runtime, CUDA kernels, CMakeLists.txt
+  analysis/     # roofline, performance model, plotting
+  results/      # CSV + PNG (committed)
+  data/ -> local disk          # git-ignored symlink
+  engines/ -> local disk       # git-ignored symlink
+```
