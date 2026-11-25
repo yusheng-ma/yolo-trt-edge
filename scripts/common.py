@@ -83,3 +83,65 @@ def postprocess(pred, gain: float, pad: tuple[int, int], orig_hw: tuple[int, int
     xyxy[:, [0, 2]] = xyxy[:, [0, 2]].clamp(0, w)
     xyxy[:, [1, 3]] = xyxy[:, [1, 3]].clamp(0, h)
     return xyxy, s, j
+
+
+def calib_image_list(n: int, seed: int = 0) -> list[Path]:
+    """Deterministic random sample of n COCO *train2017* images for INT8 calibration
+    (never val2017, which is the test set)."""
+    import random
+
+    files = sorted((DATA / "coco/train2017").glob("*.jpg"))
+    return sorted(random.Random(seed).sample(files, n))
+
+
+def gpu_tag(name: str) -> str:
+    """'NVIDIA GeForce RTX 4090' -> 'rtx4090' (engines are GPU-specific)."""
+    return name.lower().replace("nvidia", "").replace("geforce", "").replace(" ", "")
+
+
+class TrtRunner:
+    """Minimal TensorRT 10 engine runner: one input, one output, static shapes, torch CUDA buffers."""
+
+    def __init__(self, engine_path: Path):
+        import tensorrt as trt
+        import torch
+
+        self.logger = trt.Logger(trt.Logger.WARNING)
+        with open(engine_path, "rb") as f:
+            self.engine = trt.Runtime(self.logger).deserialize_cuda_engine(f.read())
+        assert self.engine is not None, f"failed to load {engine_path}"
+        self.context = self.engine.create_execution_context()
+        self.stream = torch.cuda.Stream()  # non-default stream (TensorRT warns on the legacy default stream)
+        to_torch = {trt.float32: torch.float32, trt.float16: torch.float16, trt.int8: torch.int8}
+        self.buffers = {}
+        for i in range(self.engine.num_io_tensors):
+            name = self.engine.get_tensor_name(i)
+            shape = tuple(self.engine.get_tensor_shape(name))
+            buf = torch.empty(shape, dtype=to_torch[self.engine.get_tensor_dtype(name)], device="cuda")
+            self.buffers[name] = buf
+            self.context.set_tensor_address(name, buf.data_ptr())
+            if self.engine.get_tensor_mode(name) == trt.TensorIOMode.INPUT:
+                self.input_name = name
+            else:
+                self.output_name = name
+
+    @property
+    def input(self):
+        return self.buffers[self.input_name]
+
+    @property
+    def output(self):
+        return self.buffers[self.output_name]
+
+    def execute(self, stream) -> None:
+        """Enqueue inference on `stream` (torch.cuda.Stream); input buffer must already be filled."""
+        self.context.execute_async_v3(stream.cuda_stream)
+
+    def __call__(self, x):
+        import torch
+
+        with torch.cuda.stream(self.stream):
+            self.input.copy_(x, non_blocking=True)
+            self.execute(self.stream)
+        self.stream.synchronize()
+        return self.output

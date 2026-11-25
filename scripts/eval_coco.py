@@ -7,6 +7,7 @@ Appends one row to results/coco_eval.csv; detections JSON goes to $EDGE_YOLO_DAT
 Examples:
     CUDA_VISIBLE_DEVICES=0 python scripts/eval_coco.py --backend pytorch
     python scripts/eval_coco.py --backend onnx --model data/models/yolo11n_640.onnx
+    CUDA_VISIBLE_DEVICES=0 python scripts/eval_coco.py --backend trt --model engines/yolo11n_640_fp16_rtx4090.engine --precision fp16
 """
 from __future__ import annotations
 
@@ -77,13 +78,24 @@ def make_onnx_backend(args):
     return run, "cpu", f"onnxruntime {ort.__version__}"
 
 
-BACKENDS = {"pytorch": make_pytorch_backend, "onnx": make_onnx_backend}
+def make_trt_backend(args):
+    import tensorrt as trt
+
+    runner = C.TrtRunner(args.model)
+
+    def run(x: torch.Tensor) -> torch.Tensor:
+        return runner(x)[0]  # (84, N), float32 on GPU
+
+    return run, f"cuda:{torch.cuda.get_device_name(0)}", f"tensorrt {trt.__version__}"
+
+
+BACKENDS = {"pytorch": make_pytorch_backend, "onnx": make_onnx_backend, "trt": make_trt_backend}
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--backend", choices=BACKENDS, required=True)
-    ap.add_argument("--model", type=Path, help="weights (.pt) or .onnx; default: yolo11n.pt")
+    ap.add_argument("--model", type=Path, help="weights (.pt), .onnx or TensorRT .engine; default: yolo11n.pt")
     ap.add_argument("--variant", help="row name in the CSV (default: derived from backend)")
     ap.add_argument("--precision", default="fp32")
     ap.add_argument("--imgsz", type=int, default=640)
@@ -98,10 +110,10 @@ def main() -> None:
     args = ap.parse_args()
 
     torch.set_num_threads(args.threads)
-    if args.backend == "pytorch" and "CUDA_VISIBLE_DEVICES" not in os.environ:
+    if args.backend in ("pytorch", "trt") and "CUDA_VISIBLE_DEVICES" not in os.environ:
         raise SystemExit("Set CUDA_VISIBLE_DEVICES explicitly (shared server policy).")
-    if args.backend == "onnx" and args.model is None:
-        raise SystemExit("--model path/to/model.onnx is required for the onnx backend")
+    if args.backend in ("onnx", "trt") and args.model is None:
+        raise SystemExit(f"--model is required for the {args.backend} backend")
 
     from pycocotools.coco import COCO
     from pycocotools.cocoeval import COCOeval
@@ -116,7 +128,7 @@ def main() -> None:
 
     run, device, versions = BACKENDS[args.backend](args)
     loader = torch.utils.data.DataLoader(CocoVal(infos, args.imgsz), batch_size=None, shuffle=False,
-                                         num_workers=args.workers, pin_memory=args.backend == "pytorch")
+                                         num_workers=args.workers, pin_memory=args.backend != "onnx")
 
     dets, t0 = [], time.time()
     for k, (x, img_id, gain, pad, hw) in enumerate(loader):
@@ -130,7 +142,7 @@ def main() -> None:
         if (k + 1) % 1000 == 0:
             print(f"  {k + 1}/{len(infos)} images, {time.time() - t0:.0f}s", flush=True)
 
-    variant = args.variant or f"{args.backend}_{args.precision}"
+    variant = args.variant or (f"trt_{args.model.stem}" if args.backend == "trt" else f"{args.backend}_{args.precision}")
     out_dir = C.DATA / "eval"
     out_dir.mkdir(parents=True, exist_ok=True)
     det_path = out_dir / f"{variant}_dets.json"
