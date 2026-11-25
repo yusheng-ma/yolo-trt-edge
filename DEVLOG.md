@@ -1,5 +1,17 @@
 # DEVLOG
 
+## 2026-11-25 — COCO eval pipeline, PyTorch FP32 baseline mAP, ONNX export
+- Done:
+  - `scripts/common.py`: one letterbox (Ultralytics rule, fixed 640x640) + multi-label class-aware NMS (conf 0.001, IoU 0.7, max 300 det) shared by every variant.
+  - `scripts/eval_coco.py` (pytorch / onnx backends; TensorRT next) appends to `results/coco_eval.csv`; `scripts/export_onnx.py` exports static 1x3x640x640, opset 17, output (1, 84, 8400), NMS not in the graph.
+- Numbers (COCO val2017, 5000 images; results/coco_eval.csv, commit 9a1e585):
+  - PyTorch FP32 (TF32 off, RTX 3090): mAP50-95 0.3930, mAP50 0.5512.
+  - ONNX FP32 (onnxruntime CPU): mAP50-95 0.3930, mAP50 0.5512 — identical, so the export is correct.
+- Problems / surprises:
+  - 0.3930 vs. Ultralytics' published 39.5 for YOLO11n: expected small gap, since we use a fixed square 640x640 letterbox (needed for static TensorRT engines) instead of Ultralytics' rectangular val batches. Not separately measured.
+  - No latency yet: both RTX 4090 nodes were busy; latency must be measured on an idle 4090.
+- Next: `run_benchmark` (CUDA events, protocol from CLAUDE.md) for PyTorch on an idle 4090; `build_engine` for TensorRT FP32/FP16 and a TensorRT backend in `eval_coco`.
+
 ## 2026-11-25 — Environment, repo skeleton, first GPU smoke test
 - Done:
   - Repo skeleton (`env/ scripts/ cpp/ analysis/ results/`), AGPL-3.0 LICENSE, README draft, `.gitignore`.
