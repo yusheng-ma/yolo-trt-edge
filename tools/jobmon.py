@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""Terminal dashboard: GPU status on a few nodes + this project's running jobs.
+
+Polls each node over ssh (read-only: nvidia-smi + ps), refreshes in place.
+
+    python tools/jobmon.py --nodes nodeA nodeB          # refresh every 10 s, ctrl-C to quit
+    python tools/jobmon.py --nodes nodeA --once
+
+Node names are passed on the command line (keep them in a git-ignored local
+wrapper, not in the repo).
+"""
+from __future__ import annotations
+
+import argparse
+import concurrent.futures as cf
+import datetime as dt
+import shlex
+import subprocess
+import time
+
+JOB_PATTERN = r"scripts/(build_engine|eval_coco|run_benchmark|export_onnx|smoke_infer)\.py|cpp/build/"
+
+REMOTE = r"""
+echo '#GPU'
+nvidia-smi --query-gpu=index,name,utilization.gpu,memory.used,memory.total,temperature.gpu,power.draw --format=csv,noheader,nounits
+echo '#APPS'
+nvidia-smi --query-compute-apps=gpu_bus_id,pid,used_memory --format=csv,noheader,nounits
+echo '#BUS'
+nvidia-smi --query-gpu=index,pci.bus_id --format=csv,noheader
+echo '#PS'
+for p in $(nvidia-smi --query-compute-apps=pid --format=csv,noheader); do ps -o user=,pid= -p $p; done
+echo '#JOBS'
+ps -u "$USER" -o pid=,etime=,args= | grep -E 'PATTERN' | grep -v grep
+""".replace("PATTERN", JOB_PATTERN)
+
+GREEN, YELLOW, RED, DIM, BOLD, RESET = "\033[32m", "\033[33m", "\033[31m", "\033[2m", "\033[1m", "\033[0m"
+
+
+def poll(node: str, timeout: int) -> dict:
+    try:
+        out = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", f"ConnectTimeout={timeout}", node,
+                              "bash -c " + shlex.quote(REMOTE)],
+                             capture_output=True, text=True, timeout=timeout + 15).stdout
+    except subprocess.TimeoutExpired:
+        return {"node": node, "error": "timeout"}
+    sec, data = None, {"GPU": [], "APPS": [], "BUS": [], "PS": [], "JOBS": []}
+    for line in out.splitlines():
+        if line.startswith("#"):
+            sec = line[1:]
+        elif sec and line.strip():
+            data[sec].append(line.strip())
+    if not data["GPU"]:
+        return {"node": node, "error": "no response"}
+    users = {}
+    for line in data["PS"]:
+        parts = line.split()
+        if len(parts) == 2:
+            users[parts[1]] = parts[0]
+    bus2idx = {b.split(",")[1].strip(): b.split(",")[0].strip() for b in data["BUS"]}
+    apps = {}
+    for line in data["APPS"]:
+        bus, pid, mem = [x.strip() for x in line.split(",")]
+        apps.setdefault(bus2idx.get(bus, "?"), []).append((users.get(pid, "?"), pid, mem))
+    gpus = []
+    for line in data["GPU"]:
+        idx, name, util, used, total, temp, power = [x.strip() for x in line.split(",")]
+        gpus.append({"idx": idx, "name": name.replace("NVIDIA ", "").replace("GeForce ", ""),
+                     "util": util, "used": used, "total": total, "temp": temp, "power": power,
+                     "apps": apps.get(idx, [])})
+    return {"node": node, "gpus": gpus, "jobs": data["JOBS"]}
+
+
+def render(results: list[dict], interval: int | None) -> str:
+    now = dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    hdr = f"{BOLD}edge-yolo jobmon{RESET}  {now}" + (f"  {DIM}(every {interval}s, ctrl-C to quit){RESET}" if interval else "")
+    lines = [hdr, "", f"{BOLD}{'NODE':<9}{'GPU':<4}{'MODEL':<12}{'STATE':<7}{'UTIL':>5}{'MEM (GiB)':>13}{'TEMP':>6}{'POWER':>7}   USERS{RESET}"]
+    for r in results:
+        if "error" in r:
+            lines.append(f"{r['node']:<9}{RED}{r['error']}{RESET}")
+            continue
+        for g in r["gpus"]:
+            free = not g["apps"]
+            state = f"{GREEN}{'FREE':<7}{RESET}" if free else f"{YELLOW}{'BUSY':<7}{RESET}"
+            mem = f"{int(g['used']) / 1024:5.1f}/{int(g['total']) / 1024:4.1f}"
+            who = ", ".join(f"{u}({p}) {int(m) / 1024:.1f}G" for u, p, m in g["apps"]) or "-"
+            pw = g["power"].split(".")[0] if g["power"] not in ("[N/A]", "") else "?"
+            lines.append(f"{r['node']:<9}{g['idx']:<4}{g['name']:<12}{state}{g['util']:>4}%{mem:>13}{g['temp']:>5}C{pw:>6}W   {who}")
+    lines += ["", f"{BOLD}edge-yolo jobs{RESET}"]
+    jobs = [(r["node"], j) for r in results if "jobs" in r for j in r["jobs"]]
+    if not jobs:
+        lines.append(f"  {DIM}(none running){RESET}")
+    for node, j in jobs:
+        pid, etime, args = j.split(None, 2)
+        args = args.replace("python ", "").split("scripts/", 1)[-1]
+        lines.append(f"  {node:<9}{pid:>8}  {etime:>10}  {args[:110]}")
+    return "\n".join(lines)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--nodes", nargs="+", required=True)
+    ap.add_argument("--interval", type=int, default=10)
+    ap.add_argument("--timeout", type=int, default=5, help="ssh connect timeout (s)")
+    ap.add_argument("--once", action="store_true")
+    args = ap.parse_args()
+
+    with cf.ThreadPoolExecutor(max_workers=min(4, len(args.nodes))) as ex:
+        while True:
+            results = list(ex.map(lambda n: poll(n, args.timeout), args.nodes))
+            screen = render(results, None if args.once else args.interval)
+            if args.once:
+                print(screen)
+                return
+            print("\033[2J\033[H" + screen, flush=True)
+            try:
+                time.sleep(args.interval)
+            except KeyboardInterrupt:
+                return
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        pass

@@ -46,3 +46,6 @@ __pycache__/
 .vscode/
 .idea/
 .DS_Store
+
+# Local wrappers with private node names
+*.local.sh

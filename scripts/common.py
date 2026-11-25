@@ -27,7 +27,8 @@ def git_commit() -> str:
     """Short SHA of HEAD, with '-dirty' if tracked files have uncommitted changes."""
     try:
         sha = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], cwd=REPO, text=True).strip()
-        dirty = subprocess.run(["git", "diff", "--quiet", "HEAD"], cwd=REPO).returncode != 0
+        # results/ is excluded: scripts append to it while running, which is not a code change.
+        dirty = subprocess.run(["git", "diff", "--quiet", "HEAD", "--", ".", ":!results"], cwd=REPO).returncode != 0
         return sha + ("-dirty" if dirty else "")
     except Exception:
         return "unknown"
