@@ -146,3 +146,46 @@ class TrtRunner:
             self.execute(self.stream)
         self.stream.synchronize()
         return self.output
+
+
+class Progress:
+    """Tiny progress reporter read by tools/jobmon.py (bar, it/s, ETA).
+
+    Writes ~/.cache/edge-yolo/progress/<host>_<pid>.json (a few hundred bytes, throttled);
+    removed on close().
+    """
+
+    DIR = Path.home() / ".cache/edge-yolo/progress"
+
+    def __init__(self, task: str, total: int | None = None, min_interval: float = 2.0):
+        import socket
+        import time
+
+        self.DIR.mkdir(parents=True, exist_ok=True)
+        self.path = self.DIR / f"{socket.gethostname().split('.')[0]}_{os.getpid()}.json"
+        self.min_interval, self._last, self._time = min_interval, 0.0, time.time
+        self.state = {"pid": os.getpid(), "task": task, "phase": task, "done": 0, "total": total,
+                      "phase_start": self._time(), "start": self._time()}
+        self._write(force=True)
+
+    def phase(self, name: str, total: int | None = None) -> None:
+        self.state.update(phase=name, done=0, total=total, phase_start=self._time())
+        self._write(force=True)
+
+    def update(self, done: int) -> None:
+        self.state["done"] = done
+        self._write()
+
+    def _write(self, force: bool = False) -> None:
+        import json
+
+        now = self._time()
+        if not force and now - self._last < self.min_interval:
+            return
+        self._last, self.state["updated"] = now, now
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(self.state))
+        tmp.replace(self.path)
+
+    def close(self) -> None:
+        self.path.unlink(missing_ok=True)

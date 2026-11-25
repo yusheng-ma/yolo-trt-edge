@@ -27,7 +27,7 @@ import numpy as np
 import common as C
 
 
-def make_calibrator(trt, kind: str, images: list[Path], imgsz: int, cache: Path):
+def make_calibrator(trt, kind: str, images: list[Path], imgsz: int, cache: Path, prog: C.Progress):
     import torch
 
     base = {"entropy": trt.IInt8EntropyCalibrator2, "minmax": trt.IInt8MinMaxCalibrator}[kind]
@@ -48,6 +48,7 @@ def make_calibrator(trt, kind: str, images: list[Path], imgsz: int, cache: Path)
             self.buf.copy_(torch.from_numpy(chw).unsqueeze(0))
             torch.cuda.synchronize()
             self.k += 1
+            prog.update(self.k)
             if self.k % 100 == 0:
                 print(f"  calibration {self.k}/{len(self.images)}", flush=True)
             return [int(self.buf.data_ptr())]
@@ -97,13 +98,17 @@ def main() -> None:
     config.clear_flag(trt.BuilderFlag.TF32)
     config.profiling_verbosity = trt.ProfilingVerbosity.DETAILED  # keep layer info for the inspector (W2)
     calib_cache = None
+    prog = C.Progress(f"build_engine {tag}")
     if args.precision in ("fp16", "int8"):
         config.set_flag(trt.BuilderFlag.FP16)
     if args.precision == "int8":
         config.set_flag(trt.BuilderFlag.INT8)
         calib_cache = out.with_suffix(".calib.cache")
         images = C.calib_image_list(args.calib_images)
-        config.int8_calibrator = make_calibrator(trt, args.calib, images, imgsz, calib_cache)
+        prog.phase("calibrate + build", total=len(images))
+        config.int8_calibrator = make_calibrator(trt, args.calib, images, imgsz, calib_cache, prog)
+    else:
+        prog.phase("build (kernel autotuning)")
 
     print(f"building {out.name} on {gpu} (TensorRT {trt.__version__}) ...", flush=True)
     t0 = time.time()
@@ -111,6 +116,7 @@ def main() -> None:
     if blob is None:
         raise SystemExit("engine build failed")
     out.write_bytes(bytes(blob))
+    prog.close()
     build_s = time.time() - t0
 
     meta = {"engine": out.name, "onnx": args.onnx.name, "precision": args.precision,

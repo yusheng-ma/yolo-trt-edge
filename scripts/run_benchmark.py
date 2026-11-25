@@ -148,21 +148,28 @@ def main() -> None:
     torch.cuda.synchronize()
     print(f"{variant} on {gpu}: warmup {args.warmup}, timed {args.iters} ...", flush=True)
 
+    prog = C.Progress(f"run_benchmark {variant}")
     with torch.cuda.stream(stream):
-        for _ in range(args.warmup):
+        prog.phase("warmup", total=args.warmup)
+        for i in range(args.warmup):
             step()
+            if i % 20 == 0:
+                stream.synchronize()
+                prog.update(i + 1)
         stream.synchronize()
+        prog.phase("timed latency", total=args.iters)
 
         sampler = NvmlSampler(h)
         sampler.start()
         # Latency: synchronize every iteration.
         starts = [torch.cuda.Event(enable_timing=True) for _ in range(args.iters)]
         ends = [torch.cuda.Event(enable_timing=True) for _ in range(args.iters)]
-        for s, e in zip(starts, ends):
+        for i, (s, e) in enumerate(zip(starts, ends)):
             s.record(stream)
             step()
             e.record(stream)
             e.synchronize()
+            prog.update(i + 1)  # throttled file write, outside the event pair
         lat = np.array([s.elapsed_time(e) for s, e in zip(starts, ends)])
         # Throughput: back to back.
         t0, t1 = torch.cuda.Event(enable_timing=True), torch.cuda.Event(enable_timing=True)
@@ -173,6 +180,7 @@ def main() -> None:
         t1.synchronize()
         thr = args.iters / (t0.elapsed_time(t1) / 1000.0)
         st = sampler.stop()
+    prog.close()
 
     mine = [p.usedGpuMemory for p in pynvml.nvmlDeviceGetComputeRunningProcesses(h) if p.pid == os.getpid()]
     gpu_mem_mb = round(mine[0] / 2**20) if mine and mine[0] else ""

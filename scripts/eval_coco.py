@@ -131,6 +131,7 @@ def main() -> None:
                                          num_workers=args.workers, pin_memory=args.backend != "onnx")
 
     dets, t0 = [], time.time()
+    prog = C.Progress(f"eval_coco {args.variant or args.backend}", total=len(infos))
     for k, (x, img_id, gain, pad, hw) in enumerate(loader):
         raw = run(x.unsqueeze(0))
         boxes, scores, cls = C.postprocess(raw, gain, pad, hw, args.conf, args.iou, args.max_det)
@@ -139,9 +140,11 @@ def main() -> None:
             dets.append({"image_id": int(img_id), "category_id": cat_ids[int(c)],
                          "bbox": [round(float(v), 3) for v in (b[0], b[1], b[2] - b[0], b[3] - b[1])],
                          "score": round(float(s), 5)})
+        prog.update(k + 1)
         if (k + 1) % 1000 == 0:
             print(f"  {k + 1}/{len(infos)} images, {time.time() - t0:.0f}s", flush=True)
 
+    prog.phase("pycocotools scoring")
     variant = args.variant or (f"trt_{args.model.stem}" if args.backend == "trt" else f"{args.backend}_{args.precision}")
     out_dir = C.DATA / "eval"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -155,6 +158,7 @@ def main() -> None:
     ev.accumulate()
     ev.summarize()
     map5095, map50 = float(ev.stats[0]), float(ev.stats[1])
+    prog.close()
     print(f"{variant}: mAP50-95={map5095:.4f} mAP50={map50:.4f} ({len(infos)} images, {time.time() - t0:.0f}s)")
 
     if args.limit:
