@@ -14,10 +14,13 @@ from __future__ import annotations
 import argparse
 import concurrent.futures as cf
 import datetime as dt
+import json
 import shlex
 import subprocess
 import time
+from pathlib import Path
 
+PROGRESS_DIR = Path.home() / ".cache/edge-yolo/progress"  # written by scripts/common.py Progress (shared home)
 JOB_PATTERN = r"scripts/(build_engine|eval_coco|run_benchmark|export_onnx|smoke_infer)\.py|cpp/build/"
 
 REMOTE = r"""
@@ -70,6 +73,33 @@ def poll(node: str, timeout: int) -> dict:
     return {"node": node, "gpus": gpus, "jobs": data["JOBS"]}
 
 
+def fmt_secs(x: float) -> str:
+    x = int(max(x, 0))
+    return f"{x // 3600}:{x % 3600 // 60:02d}:{x % 60:02d}" if x >= 3600 else f"{x // 60:02d}:{x % 60:02d}"
+
+
+def progress_line(node: str, pid: str) -> str | None:
+    """tqdm-style line from the job's progress file, if any."""
+    f = PROGRESS_DIR / f"{node}_{pid}.json"
+    try:
+        p = json.loads(f.read_text())
+    except (OSError, ValueError):
+        return None
+    now = time.time()
+    elapsed = now - p["phase_start"]
+    done, total = p.get("done", 0), p.get("total")
+    stale = f" {RED}(no update {fmt_secs(now - p['updated'])}){RESET}" if now - p.get("updated", now) > 120 else ""
+    if not total:
+        return f"{p['phase']}  elapsed {fmt_secs(elapsed)}{stale}"
+    frac = min(done / total, 1.0)
+    width = 28
+    bar = "█" * int(frac * width) + "░" * (width - int(frac * width))
+    rate = done / elapsed if elapsed > 0 and done else 0.0
+    eta = fmt_secs((total - done) / rate) if rate else "?"
+    return (f"{p['phase']:<20} {frac * 100:5.1f}% |{bar}| {done}/{total} "
+            f"[{fmt_secs(elapsed)}<{eta}, {rate:.1f} it/s]{stale}")
+
+
 def render(results: list[dict], interval: int | None) -> str:
     now = dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     hdr = f"{BOLD}edge-yolo jobmon{RESET}  {now}" + (f"  {DIM}(every {interval}s, ctrl-C to quit){RESET}" if interval else "")
@@ -93,6 +123,9 @@ def render(results: list[dict], interval: int | None) -> str:
         pid, etime, args = j.split(None, 2)
         args = args.replace("python ", "").split("scripts/", 1)[-1]
         lines.append(f"  {node:<9}{pid:>8}  {etime:>10}  {args[:110]}")
+        pl = progress_line(node, pid)
+        lines.append(f"  {'':<9}{'':>8}  {'':>10}  {GREEN}{pl}{RESET}" if pl
+                     else f"  {'':<9}{'':>8}  {'':>10}  {DIM}(no progress info: started before progress reporting){RESET}")
     return "\n".join(lines)
 
 
