@@ -13,12 +13,15 @@
   | INT8 tensor | 604.3 TOPS | 660.6 | 0.91 |
   | Kernel overhead, Python launches | 2.52 µs/kernel | — | — |
   | Kernel overhead, CUDA graph replay | 0.77 µs/kernel | — | — |
+  | L2-resident copy (added later, commit 140a2f6, SM clock median 2520 MHz) | 3784 GB/s | — (not in whitepaper) | ~4x DRAM |
+  Plot: results/ceilings.png (`analysis/plot_ceilings.py`, latest run per metric). The second run (140a2f6) reproduced the other ceilings within ~1–2%.
 - Problems / surprises:
   - FP16 with FP32 accumulate measures above the spec (174.0 vs 165.2). The spec is computed at the 2520 MHz boost clock (whitepaper footnote 1), but the median SM clock over the whole ceilings run was 2460 MHz, so "the card ran above boost" is not supported by this data; clocks were not sampled per phase. Unexplained for now. (Corrected: a first reading attributed it to a higher clock.)
   - The TensorRT FP16 conv tactics are FP16-accumulate kernels (`..._f16f16_f16f16_f16` in tactic names), so the FP16 roofline should use the FP16-accumulate ceiling.
   - Average TensorRT layer time (~4 µs, W2-1) is ~5x the 0.77 µs GPU-side floor for a trivial kernel, so per-layer overhead alone does not explain the layer times.
   - RTX 3090 ceilings not measured: the GPU was in use by another user.
-- Next: W2-3 analytical FLOPs/bytes per fused layer and roofline per precision; 3090 ceilings when its GPU is free.
+  - The 4090 has a 72 MiB L2 (whitepaper Table 2: 73728 KB), likely larger than YOLO11n's batch-1 working set, so the roofline needs an L2 ceiling next to DRAM. The L2-resident copy number is a lower bound: it still rises with buffer size up to the largest size tested (16 MiB per buffer), and small copies pay launch overhead.
+- Next: W2-3 analytical FLOPs/bytes per fused layer, L2-vs-DRAM placement per layer, SM fill estimate from tactic tile sizes, roofline per precision; 3090 ceilings when its GPU is free.
 
 ## 2026-11-26 — W2-1: per-layer table (engine inspector + TensorRT profiler)
 - Done: `scripts/profile_layers.py`: every fused TensorRT layer mapped to its ONNX nodes and YOLO block, with shapes, dtypes, conv params, tactic and profiler time (median of 500 runs after 50 warmup). Ran on the four RTX 4090 engines.
