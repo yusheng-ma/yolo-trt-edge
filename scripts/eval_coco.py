@@ -104,8 +104,10 @@ def main() -> None:
     ap.add_argument("--max-det", type=int, default=300)
     ap.add_argument("--workers", type=int, default=4, help="dataloader workers (keep small)")
     ap.add_argument("--threads", type=int, default=4, help="CPU threads for onnxruntime / torch")
-    ap.add_argument("--limit", type=int, default=0, help="only first N images (debug; not written to CSV)")
-    ap.add_argument("--csv", type=Path, default=C.REPO / "results/coco_eval.csv")
+    ap.add_argument("--limit", type=int, default=0,
+                    help="only the first N images (by image id); written only if --csv is given explicitly, "
+                         "never to the main results/coco_eval.csv")
+    ap.add_argument("--csv", type=Path, help="default: results/coco_eval.csv (full 5000-image runs only)")
     ap.add_argument("--note", default="")
     args = ap.parse_args()
 
@@ -161,9 +163,11 @@ def main() -> None:
     prog.close()
     print(f"{variant}: mAP50-95={map5095:.4f} mAP50={map50:.4f} ({len(infos)} images, {time.time() - t0:.0f}s)")
 
-    if args.limit:
-        print("--limit set: not writing CSV")
+    main_csv = C.REPO / "results/coco_eval.csv"
+    if args.limit and (args.csv is None or args.csv.resolve() == main_csv):
+        print("--limit set without a separate --csv: not writing")
         return
+    args.csv = args.csv or main_csv
     args.csv.parent.mkdir(parents=True, exist_ok=True)
     new = not args.csv.exists()
     with args.csv.open("a", newline="") as f:

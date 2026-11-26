@@ -75,6 +75,14 @@ def main() -> None:
     ap.add_argument("--fp16-layers", metavar="REGEX",
                     help="INT8 only: keep layers whose name matches REGEX in FP16 "
                          "(names come from ONNX nodes, e.g. '^/model\\.23/' = detection head)")
+    ap.add_argument("--int8-layers", metavar="REGEX",
+                    help="INT8 only: force layers matching REGEX to INT8 and ALL other layers to FP16 "
+                         "(per-group sensitivity sweeps)")
+    ap.add_argument("--calib-cache", type=Path,
+                    help="INT8 only: reuse this calibration cache (skips calibration if it exists)")
+    ap.add_argument("--timing-cache", default="auto",
+                    help="TensorRT timing cache file shared across builds on one GPU: 'auto' = "
+                         "$EDGE_YOLO_ENGINES/timing_<gpu>.cache, 'none' = disabled, or a path")
     ap.add_argument("--name", help="extra tag in the engine file name, e.g. 'head16'")
     ap.add_argument("--out", type=Path, help="default: $EDGE_YOLO_ENGINES/<onnx>_<precision>[_<calib>]_<gpu>.engine")
     args = ap.parse_args()
@@ -86,8 +94,10 @@ def main() -> None:
     import torch
 
     gpu = torch.cuda.get_device_name(0)
-    if args.fp16_layers and args.precision != "int8":
-        raise SystemExit("--fp16-layers only makes sense with --precision int8")
+    if (args.fp16_layers or args.int8_layers) and args.precision != "int8":
+        raise SystemExit("--fp16-layers / --int8-layers only make sense with --precision int8")
+    if args.fp16_layers and args.int8_layers:
+        raise SystemExit("use either --fp16-layers or --int8-layers")
     tag = args.precision + (f"_{args.calib}" if args.precision == "int8" else "") + (f"_{args.name}" if args.name else "")
     out = args.out or C.ENGINES / f"{args.onnx.stem}_{tag}_{C.gpu_tag(gpu)}.engine"
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -127,12 +137,42 @@ def main() -> None:
             raise SystemExit(f"--fp16-layers {args.fp16_layers!r} matched no layer")
         config.set_flag(trt.BuilderFlag.OBEY_PRECISION_CONSTRAINTS)
         print(f"pinned {len(pinned)} of {network.num_layers} layers to FP16", flush=True)
+    forced_int8 = []
+    if args.int8_layers:
+        # Force matching float layers to INT8 and every other float layer to FP16, so the build
+        # really quantizes exactly that group (TensorRT would otherwise keep a layer in FP16 when
+        # that is faster, which hides its INT8 cost and gain).
+        pat = re.compile(args.int8_layers)
+        for i in range(network.num_layers):
+            layer = network.get_layer(i)
+            outs = [layer.get_output(k) for k in range(layer.num_outputs)]
+            if not all(o.dtype in (trt.float32, trt.float16) for o in outs):
+                continue
+            if pat.search(layer.name):
+                layer.precision = trt.int8
+                forced_int8.append(layer.name)
+            else:
+                layer.precision = trt.float16
+                for k in range(layer.num_outputs):
+                    layer.set_output_type(k, trt.float16)
+                pinned.append(layer.name)
+        if not forced_int8:
+            raise SystemExit(f"--int8-layers {args.int8_layers!r} matched no layer")
+        config.set_flag(trt.BuilderFlag.OBEY_PRECISION_CONSTRAINTS)
+        print(f"forced {len(forced_int8)} layers to INT8, pinned {len(pinned)} to FP16", flush=True)
+
+    timing_path = None
+    if args.timing_cache != "none":
+        timing_path = (C.ENGINES / f"timing_{C.gpu_tag(gpu)}.cache" if args.timing_cache == "auto"
+                       else Path(args.timing_cache))
+        data = timing_path.read_bytes() if timing_path.exists() else b""
+        config.set_timing_cache(config.create_timing_cache(data), ignore_mismatch=False)
     prog = C.Progress(f"build_engine {tag}")
     if args.precision in ("fp16", "int8"):
         config.set_flag(trt.BuilderFlag.FP16)
     if args.precision == "int8":
         config.set_flag(trt.BuilderFlag.INT8)
-        calib_cache = out.with_suffix(".calib.cache")
+        calib_cache = args.calib_cache or out.with_suffix(".calib.cache")
         images = C.calib_image_list(args.calib_images)
         prog.phase("calibrate + build", total=len(images))
         config.int8_calibrator = make_calibrator(trt, args.calib, images, imgsz, calib_cache, prog)
@@ -145,6 +185,8 @@ def main() -> None:
     if blob is None:
         raise SystemExit("engine build failed")
     out.write_bytes(bytes(blob))
+    if timing_path:
+        timing_path.write_bytes(bytes(config.get_timing_cache().serialize()))
     prog.close()
     build_s = time.time() - t0
 
@@ -155,7 +197,10 @@ def main() -> None:
             "tf32": False, "workspace_gb": args.workspace_gb, "imgsz": imgsz, "gpu": gpu,
             "tensorrt": trt.__version__, "commit": C.git_commit(), "build_seconds": round(build_s, 1),
             "size_mb": round(out.stat().st_size / 2**20, 2),
-            "fp16_layers_regex": args.fp16_layers, "fp16_layers_pinned": len(pinned)}
+            "fp16_layers_regex": args.fp16_layers, "fp16_layers_pinned": len(pinned),
+            "int8_layers_regex": args.int8_layers, "int8_layers_forced": len(forced_int8),
+            "calib_cache": str(calib_cache.name) if calib_cache else None,
+            "timing_cache": timing_path.name if timing_path else None}
     out.with_suffix(".json").write_text(json.dumps(meta, indent=2))
     print(json.dumps(meta, indent=2))
 
