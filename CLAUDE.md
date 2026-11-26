@@ -71,12 +71,13 @@ A weekly summary is synced from this file, so keep it accurate and concise.
 
 **C. Tie them together**
 - Cost-aware mixed precision: choose which layers stay FP16 using both quantization sensitivity and the real INT8 gain (memory-bound layers gain little). Target: < 1 point mAP drop.
-  - Per layer, two inputs: **cost** = mAP drop when only that layer is INT8 (sensitivity); **gain** = latency saved by INT8 (measured with the TensorRT profiler; explained, and predicted for other GPUs, by the roofline / performance model, including reformat cost at precision boundaries).
+  - Measured from the all-INT8 end (W2-4 showed that one INT8 group inside an FP16 network is always slower — reformats at its boundaries — and that per-group effects measured that way are not additive). Per group (YOLO block; head split into box / cls / rest), with every other conv/matmul INT8 and only that group FP16: **recovery** = mAP gained vs. all-INT8; **cost** = latency added vs. all-INT8 (includes the reformats it creates). Explained, and predicted for other GPUs, by the roofline / performance model.
   - Compare four selection methods on one mAP-vs-latency Pareto plot:
     - A. All INT8 (reference).
-    - B. Sensitivity only: keep the top-k most sensitive layers in FP16 (common practice).
-    - C. Gain only: keep the layers with the smallest INT8 gain in FP16.
-    - D. Cost-aware (ours): ILP (`scipy.optimize.milp`) minimizing latency subject to the mAP-drop budget, using both inputs. Related work to cite: HAQ (hardware-aware mixed precision), HAWQ-V3 (Hessian sensitivity + ILP).
+    - B. Sensitivity only: keep the top-k groups with the largest recovery in FP16 (common practice).
+    - C. Cost only: keep the groups that are cheapest to revert in FP16.
+    - D. Cost-aware (ours): ILP (`scipy.optimize.milp`) minimizing added latency subject to the mAP-drop budget, using both inputs. Related work to cite: HAQ (hardware-aware mixed precision), HAWQ-V3 (Hessian sensitivity + ILP).
+  - Additivity is an assumption, not a fact: every selected configuration is built and measured (full 5000-image mAP + run_benchmark); predicted vs. measured is reported. If it does not hold, add boundary (reformat) terms between neighboring groups to the ILP.
   - Known risk: TensorRT fuses layers and picks precisions itself; per-layer precision needs `OBEY_PRECISION_CONSTRAINTS`, and fused layers are not 1:1 with ONNX nodes. Resolve the layer mapping first in W2.
 - Outputs: benchmark table (precision × mAP × latency × throughput × GPU memory), Pareto plot, per-layer roofline plots, reproducible scripts.
 
