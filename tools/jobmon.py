@@ -21,9 +21,14 @@ import time
 from pathlib import Path
 
 PROGRESS_DIR = Path.home() / ".cache/edge-yolo/progress"  # written by scripts/common.py Progress (shared home)
-JOB_PATTERN = r"scripts/(build_engine|eval_coco|run_benchmark|export_onnx|smoke_infer)\.py|cpp/build/"
+# Only real job processes (python running one of our CLIs, or the suite script), not shells whose
+# command line merely mentions them.
+JOB_PATTERN = (r"^ *[0-9]+ +[-0-9:]+ +(\S*python\S* +\S*scripts/(build_engine|eval_coco|run_benchmark|export_onnx|smoke_infer)\.py"
+               r"|\S*bash +\S*scripts/run_suite\.sh|\S*cpp/build/)")
 
 REMOTE = r"""
+echo '#NOW'
+date +%s
 echo '#GPU'
 nvidia-smi --query-gpu=index,name,utilization.gpu,memory.used,memory.total,temperature.gpu,power.draw --format=csv,noheader,nounits
 echo '#APPS'
@@ -46,7 +51,7 @@ def poll(node: str, timeout: int) -> dict:
                              capture_output=True, text=True, timeout=timeout + 15).stdout
     except subprocess.TimeoutExpired:
         return {"node": node, "error": "timeout"}
-    sec, data = None, {"GPU": [], "APPS": [], "BUS": [], "PS": [], "JOBS": []}
+    sec, data = None, {"NOW": [], "GPU": [], "APPS": [], "BUS": [], "PS": [], "JOBS": []}
     for line in out.splitlines():
         if line.startswith("#"):
             sec = line[1:]
@@ -70,7 +75,9 @@ def poll(node: str, timeout: int) -> dict:
         gpus.append({"idx": idx, "name": name.replace("NVIDIA ", "").replace("GeForce ", ""),
                      "util": util, "used": used, "total": total, "temp": temp, "power": power,
                      "apps": apps.get(idx, [])})
-    return {"node": node, "gpus": gpus, "jobs": data["JOBS"]}
+    # Node clock: progress files carry that node's timestamps, and node clocks can differ.
+    now = float(data["NOW"][0]) if data["NOW"] else time.time()
+    return {"node": node, "gpus": gpus, "jobs": data["JOBS"], "now": now}
 
 
 def fmt_secs(x: float) -> str:
@@ -78,14 +85,13 @@ def fmt_secs(x: float) -> str:
     return f"{x // 3600}:{x % 3600 // 60:02d}:{x % 60:02d}" if x >= 3600 else f"{x // 60:02d}:{x % 60:02d}"
 
 
-def progress_line(node: str, pid: str) -> str | None:
+def progress_line(node: str, pid: str, now: float) -> str | None:
     """tqdm-style line from the job's progress file, if any."""
     f = PROGRESS_DIR / f"{node}_{pid}.json"
     try:
         p = json.loads(f.read_text())
     except (OSError, ValueError):
         return None
-    now = time.time()
     elapsed = now - p["phase_start"]
     done, total = p.get("done", 0), p.get("total")
     stale = f" {RED}(no update {fmt_secs(now - p['updated'])}){RESET}" if now - p.get("updated", now) > 120 else ""
@@ -116,14 +122,16 @@ def render(results: list[dict], interval: int | None) -> str:
             pw = g["power"].split(".")[0] if g["power"] not in ("[N/A]", "") else "?"
             lines.append(f"{r['node']:<9}{g['idx']:<4}{g['name']:<12}{state}{g['util']:>4}%{mem:>13}{g['temp']:>5}C{pw:>6}W   {who}")
     lines += ["", f"{BOLD}edge-yolo jobs{RESET}"]
-    jobs = [(r["node"], j) for r in results if "jobs" in r for j in r["jobs"]]
+    jobs = [(r["node"], j, r["now"]) for r in results if "jobs" in r for j in r["jobs"]]
     if not jobs:
         lines.append(f"  {DIM}(none running){RESET}")
-    for node, j in jobs:
+    for node, j, now in jobs:
         pid, etime, args = j.split(None, 2)
-        args = args.replace("python ", "").split("scripts/", 1)[-1]
+        args = args.split("scripts/", 1)[-1] if "scripts/" in args else args
         lines.append(f"  {node:<9}{pid:>8}  {etime:>10}  {args[:110]}")
-        pl = progress_line(node, pid)
+        pl = progress_line(node, pid, now)
+        if pl is None and "run_suite.sh" in args:
+            continue  # wrapper script: its child job shows the progress
         lines.append(f"  {'':<9}{'':>8}  {'':>10}  {GREEN}{pl}{RESET}" if pl
                      else f"  {'':<9}{'':>8}  {'':>10}  {DIM}(no progress info: started before progress reporting){RESET}")
     return "\n".join(lines)
