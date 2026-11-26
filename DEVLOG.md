@@ -1,5 +1,19 @@
 # DEVLOG
 
+## 2026-11-26 — W2-4: per-group INT8 sensitivity sweep (one group INT8, rest FP16)
+- Done: `build_engine.py --int8-layers` (forces the group's conv/matmul layers to INT8, pins every other layer to FP16, OBEY_PRECISION_CONSTRAINTS; if a forced combination has no kernel, the group's depthwise convs are left unconstrained), `--calib-cache` (reuse minmax scales), shared timing cache (rebuild ~3 s instead of ~100 s). `scripts/sweep_sensitivity.py` runs 26 groups (model.0–22, head split into box / cls / rest) + all-FP16 and all-INT8 references; subset mAP (first 500 val images, ranking only) + run_benchmark latency; FP16 re-measured every 6 groups. Plot: `analysis/plot_sensitivity.py`.
+- Numbers (RTX 4090; results/sensitivity/sensitivity.csv, groups.csv, eval_subset.csv, bench.csv, sensitivity.png; commit f7eded6):
+  - All-FP16 reference: subset mAP 0.4280, latency 548.1 µs (mean of 5 runs, spread −2.3/+2.8 µs).
+  - Every single group in INT8 is **slower** than all-FP16: +3.8 to +19.2 µs. Cost (subset mAP): most groups lose < 0.3 points; largest: model.1 −0.77, model.10 (attention) −0.59, model.23 rest (dfl conv) −0.48.
+  - All-INT8 (83 conv/matmul forced; 7 depthwise left unconstrained): −79.1 µs, −2.30 subset points.
+  - Not additive: the single-group latency changes sum to **+223 µs**, the all-INT8 change is **−79 µs**; the single-group mAP changes sum to −4.04 vs. −2.30 for all-INT8.
+  - 6 groups have no conv/matmul (model.11, 12, 14, 15, 18, 21: upsample / concat) and are skipped. model.10 built with 1 depthwise conv unconstrained.
+- Problems / surprises:
+  - The per-group gain depends on the neighbors: an INT8 island inside FP16 pays reformats at both boundaries, which costs more than INT8 saves. The INT8 gain only appears when large connected regions are INT8. So the Part C plan "sum independent per-layer gains in an ILP" does not hold for latency.
+  - Two failed attempts along the way: forcing every layer of a group to INT8 failed on Softmax (no INT8 kernel); falling back to PREFER_PRECISION_CONSTRAINTS silently quantized layers outside the group (67 INT8 convs for a 9-conv group), so it was removed. The inspector-based count `conv_kernels_int8_out` in each engine's JSON catches this.
+  - TensorRT 10.12+ also deprecates per-layer precision (`layer.precision`, `set_output_type`) in favor of strong typing; 10.1+ deprecates the INT8 calibrator in favor of explicit Q/DQ. Both still work in 10.16.
+- Next: redesign the Part C measurement around the all-INT8 end (leave-one-group-in-FP16), see proposal.
+
 ## 2026-11-26 — Nsight Systems kernel trace: measured thread blocks and GPU idle gaps
 - Done: `scripts/trace_kernels.py` runs an engine under `nsys profile -t cuda,nvtx` (no hardware counters needed), exports SQLite and maps every kernel of one inference to its TensorRT layer (NVTX layer range ↔ launch call via correlationId). Per kernel: grid/block dims, registers, shared memory, GPU duration (no profiler sync added), idle gap before it. Plots: `analysis/plot_kernels.py`. The git dirty check now also flags untracked files in code dirs.
 - Numbers (RTX 4090, last of 20 synchronous inferences after 50 warmup; results/nsys/*_kernels.csv, results/nsys/summary.csv, results/nsys/kernels_blocks.png, results/nsys/kernels_timeline.png; commit 37bbdc4):

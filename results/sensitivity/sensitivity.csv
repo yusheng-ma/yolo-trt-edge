@@ -1,0 +1,22 @@
+group,variant,int8_layers_forced,mAP50_95_subset,d_mAP_points,median_ms,d_latency_us,inside_noise_band,eval_commit,bench_commit
+model.00,sens_m00,1,0.4263,-0.17,0.5530,4.9,False,f7eded6,f7eded6
+model.01,sens_m01,1,0.4203,-0.77,0.5673,19.2,False,f7eded6,f7eded6
+model.02,sens_m02,4,0.4251,-0.29,0.5612,13.1,False,f7eded6,f7eded6
+model.03,sens_m03,1,0.4277,-0.03,0.5591,11.0,False,f7eded6,f7eded6
+model.04,sens_m04,4,0.4254,-0.26,0.5560,7.9,False,f7eded6,f7eded6
+model.05,sens_m05,1,0.4281,0.01,0.5568,8.7,False,f7eded6,f7eded6
+model.06,sens_m06,9,0.4251,-0.29,0.5519,3.8,False,f7eded6,f7eded6
+model.07,sens_m07,1,0.4262,-0.18,0.5642,16.1,False,f7eded6,f7eded6
+model.08,sens_m08,9,0.4269,-0.11,0.5530,4.9,False,f7eded6,f7eded6
+model.09,sens_m09,2,0.4251,-0.29,0.5616,13.5,False,f7eded6,f7eded6
+model.10,sens_m10,8,0.4221,-0.59,0.5622,14.1,False,f7eded6,f7eded6
+model.13,sens_m13,4,0.4258,-0.22,0.5571,9.0,False,f7eded6,f7eded6
+model.16,sens_m16,4,0.4283,0.03,0.5622,14.1,False,f7eded6,f7eded6
+model.17,sens_m17,1,0.4286,0.06,0.5591,11.0,False,f7eded6,f7eded6
+model.19,sens_m19,4,0.4272,-0.08,0.5632,15.1,False,f7eded6,f7eded6
+model.20,sens_m20,1,0.4283,0.03,0.5602,12.1,False,f7eded6,f7eded6
+model.22,sens_m22,9,0.4273,-0.07,0.5547,6.6,False,f7eded6,f7eded6
+model.23 box (cv2),sens_m23_box,9,0.4266,-0.14,0.5622,14.1,False,f7eded6,f7eded6
+model.23 cls (cv3),sens_m23_cls,15,0.4260,-0.20,0.5601,12.0,False,f7eded6,f7eded6
+"model.23 rest (dfl, decode)",sens_m23_rest,1,0.4232,-0.48,0.5602,12.1,False,f7eded6,f7eded6
+ref all-INT8,sens_ref_all-INT8,83,0.4050,-2.30,0.4690,-79.1,False,f7eded6,f7eded6

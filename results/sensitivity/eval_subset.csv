@@ -1,0 +1,23 @@
+date,commit,variant,backend,precision,imgsz,n_images,conf,iou,max_det,mAP50_95,mAP50,device,versions,note
+2026-11-26,f7eded6,sens_ref_all-FP16,trt,mixed,640,500,0.001,0.7,300,0.4280,0.5839,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,sensitivity sweep
+2026-11-26,f7eded6,sens_m00,trt,mixed,640,500,0.001,0.7,300,0.4263,0.5843,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,sensitivity sweep
+2026-11-26,f7eded6,sens_m01,trt,mixed,640,500,0.001,0.7,300,0.4203,0.5769,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,sensitivity sweep
+2026-11-26,f7eded6,sens_m02,trt,mixed,640,500,0.001,0.7,300,0.4251,0.5820,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,sensitivity sweep
+2026-11-26,f7eded6,sens_m03,trt,mixed,640,500,0.001,0.7,300,0.4277,0.5819,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,sensitivity sweep
+2026-11-26,f7eded6,sens_m04,trt,mixed,640,500,0.001,0.7,300,0.4254,0.5806,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,sensitivity sweep
+2026-11-26,f7eded6,sens_m05,trt,mixed,640,500,0.001,0.7,300,0.4281,0.5836,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,sensitivity sweep
+2026-11-26,f7eded6,sens_m06,trt,mixed,640,500,0.001,0.7,300,0.4251,0.5814,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,sensitivity sweep
+2026-11-26,f7eded6,sens_m07,trt,mixed,640,500,0.001,0.7,300,0.4262,0.5826,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,sensitivity sweep
+2026-11-26,f7eded6,sens_m08,trt,mixed,640,500,0.001,0.7,300,0.4269,0.5831,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,sensitivity sweep
+2026-11-26,f7eded6,sens_m09,trt,mixed,640,500,0.001,0.7,300,0.4251,0.5826,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,sensitivity sweep
+2026-11-26,f7eded6,sens_m10,trt,mixed,640,500,0.001,0.7,300,0.4221,0.5762,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,sensitivity sweep
+2026-11-26,f7eded6,sens_m13,trt,mixed,640,500,0.001,0.7,300,0.4258,0.5812,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,sensitivity sweep
+2026-11-26,f7eded6,sens_m16,trt,mixed,640,500,0.001,0.7,300,0.4283,0.5835,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,sensitivity sweep
+2026-11-26,f7eded6,sens_m17,trt,mixed,640,500,0.001,0.7,300,0.4286,0.5843,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,sensitivity sweep
+2026-11-26,f7eded6,sens_m19,trt,mixed,640,500,0.001,0.7,300,0.4272,0.5841,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,sensitivity sweep
+2026-11-26,f7eded6,sens_m20,trt,mixed,640,500,0.001,0.7,300,0.4283,0.5835,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,sensitivity sweep
+2026-11-26,f7eded6,sens_m22,trt,mixed,640,500,0.001,0.7,300,0.4273,0.5822,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,sensitivity sweep
+2026-11-26,f7eded6,sens_m23_box,trt,mixed,640,500,0.001,0.7,300,0.4266,0.5832,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,sensitivity sweep
+2026-11-26,f7eded6,sens_m23_cls,trt,mixed,640,500,0.001,0.7,300,0.4260,0.5779,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,sensitivity sweep
+2026-11-26,f7eded6,sens_m23_rest,trt,mixed,640,500,0.001,0.7,300,0.4232,0.5831,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,sensitivity sweep
+2026-11-26,f7eded6,sens_ref_all-INT8,trt,mixed,640,500,0.001,0.7,300,0.4050,0.5673,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,sensitivity sweep

@@ -37,7 +37,7 @@ def main() -> None:
     rows = []
     for g in G:
         v = g["variant"]
-        if v == "sens_ref_all-FP16":
+        if v == "sens_ref_all-FP16" or v not in E:  # reference / groups without conv-matmul (skipped)
             continue
         rows.append({"group": g["group"], "variant": v, "int8_layers_forced": g["int8_layers_forced"],
                      "mAP50_95_subset": E[v]["mAP50_95"], "d_mAP_points": f"{100 * (float(E[v]['mAP50_95']) - m0):.2f}",
@@ -58,7 +58,7 @@ def main() -> None:
     n = len(rows)
     fig, (a1, a2) = plt.subplots(1, 2, figsize=(12, 0.26 * n + 2.2), sharey=True, facecolor=SURFACE)
     y = list(range(n))[::-1]
-    labels = [f"{r['group']}  ({r['int8_layers_forced']} conv/matmul)" for r in rows]
+    labels = [f"{r['group'].replace(' (dfl, decode)', ' (dfl)')}  ({r['int8_layers_forced']} conv/matmul)" for r in rows]
     for ax in (a1, a2):
         ax.set_facecolor(SURFACE)
         ax.grid(axis="x", color=GRID, linewidth=0.7)

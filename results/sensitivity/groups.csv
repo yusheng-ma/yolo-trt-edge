@@ -1,0 +1,29 @@
+group,variant,regex,int8_layers_forced,fp16_layers_pinned,precision_constraints,conv_kernels_int8_out,build_seconds,build_commit
+ref all-FP16,sens_ref_all-FP16,,0,,,,162.9,2663296
+model.00,sens_m00,^/model\.0/,1,338,obey,1,3.0,f7eded6
+model.01,sens_m01,^/model\.1/,1,338,obey,1,3.1,f7eded6
+model.02,sens_m02,^/model\.2/,4,325,obey,4,3.8,f7eded6
+model.03,sens_m03,^/model\.3/,1,338,obey,1,3.0,f7eded6
+model.04,sens_m04,^/model\.4/,4,325,obey,4,3.6,f7eded6
+model.05,sens_m05,^/model\.5/,1,338,obey,1,3.1,f7eded6
+model.06,sens_m06,^/model\.6/,9,308,obey,9,3.4,f7eded6
+model.07,sens_m07,^/model\.7/,1,338,obey,1,3.0,f7eded6
+model.08,sens_m08,^/model\.8/,9,308,obey,9,3.4,f7eded6
+model.09,sens_m09,^/model\.9/,2,331,obey,2,3.1,f7eded6
+model.10,sens_m10,^/model\.10/,8,309,obey (1 depthwise convs unconstrained),5,3.8,f7eded6
+model.11,sens_m11,^/model\.11/,0,,skipped: no conv/matmul,0,,f7eded6
+model.12,sens_m12,^/model\.12/,0,,skipped: no conv/matmul,0,,f7eded6
+model.13,sens_m13,^/model\.13/,4,325,obey,4,19.0,f7eded6
+model.14,sens_m14,^/model\.14/,0,,skipped: no conv/matmul,0,,f7eded6
+model.15,sens_m15,^/model\.15/,0,,skipped: no conv/matmul,0,,f7eded6
+model.16,sens_m16,^/model\.16/,4,325,obey,4,3.8,f7eded6
+model.17,sens_m17,^/model\.17/,1,338,obey,1,3.2,f7eded6
+model.18,sens_m18,^/model\.18/,0,,skipped: no conv/matmul,0,,f7eded6
+model.19,sens_m19,^/model\.19/,4,325,obey,4,3.2,f7eded6
+model.20,sens_m20,^/model\.20/,1,338,obey,1,3.6,f7eded6
+model.21,sens_m21,^/model\.21/,0,,skipped: no conv/matmul,0,,f7eded6
+model.22,sens_m22,^/model\.22/,9,308,obey,9,3.4,f7eded6
+model.23 box (cv2),sens_m23_box,^/model\.23/cv2\.,9,320,obey,6,5.9,f7eded6
+model.23 cls (cv3),sens_m23_cls,^/model\.23/cv3\.,15,302,obey,12,8.5,f7eded6
+"model.23 rest (dfl, decode)",sens_m23_rest,^/model\.23/(?!cv2\.|cv3\.),1,313,obey,0,15.3,f7eded6
+ref all-INT8,sens_ref_all-INT8,.,83,0,obey (7 depthwise convs unconstrained),79,8.8,f7eded6
