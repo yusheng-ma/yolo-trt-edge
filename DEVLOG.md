@@ -1,5 +1,20 @@
 # DEVLOG
 
+## 2026-11-26 — INT8 with the detection head pinned to FP16
+- Done: `build_engine.py --fp16-layers REGEX` pins matching layers to FP16 (OBEY_PRECISION_CONSTRAINTS). Built INT8 engines with the whole detection head (`^/model\.23/`, 88 of 392 TensorRT layers) in FP16, for both calibrators.
+- Numbers (RTX 4090; results/coco_eval.csv, results/benchmark.csv; commit e78db40):
+  | Variant | mAP50-95 | median ms (3 runs) |
+  |---|---|---|
+  | TensorRT FP16 | 0.3930 | 0.547 / 0.548 / 0.545 |
+  | INT8 minmax | 0.3790 | 0.456 / 0.461 / 0.460 |
+  | INT8 minmax, head FP16 | 0.3807 | 0.504 / 0.501 / 0.503 |
+  | INT8 entropy | 0.3275 | 0.459 |
+  | INT8 entropy, head FP16 | 0.3410 | 0.502 |
+- Problems / surprises:
+  - The "keep the last layers in high precision" rule of thumb barely helps here: with minmax it recovers 0.17 of the 1.40 lost points, at ~+0.04 ms (~9%) latency, about half of INT8's gain over FP16. The remaining loss sits elsewhere in the network → needs per-layer sensitivity (W2), which is exactly the case for methods B/D in Part C.
+  - The first head16 benchmarks ran at a lower SM clock (2595 vs 2805 MHz), so the three variants were re-run back to back (two rounds, clocks 2595 and 2790 MHz). Latency did not change with a ~7% SM clock change, which hints that batch-1 YOLO11n is not compute-bound on the 4090 (hypothesis for the roofline, not verified).
+- Next (W2): per-layer profiling with the TensorRT profiler + engine inspector layer mapping; per-layer INT8 sensitivity (minmax calibration).
+
 ## 2026-11-26 — Main RTX 4090 table; INT8 calibration: minmax vs entropy
 - Done: `scripts/run_suite.sh` (build → eval → benchmark for every variant on one GPU, stops if the GPU becomes busy). Ran it on an idle RTX 4090 with the same ONNX file as on the 3090 (md5-checked).
 - Numbers (RTX 4090, driver 580.159.04, CUDA 12.9, TensorRT 10.16.1.11; batch 1, 640x640, network only, warmup 200, timed 1000; clocks not locked; results/coco_eval.csv, results/benchmark.csv, results/plots/bench_*_rtx4090.png; commit 2663296):
