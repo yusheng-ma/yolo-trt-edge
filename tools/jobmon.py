@@ -21,9 +21,9 @@ import time
 from pathlib import Path
 
 PROGRESS_DIR = Path.home() / ".cache/edge-yolo/progress"  # written by scripts/common.py Progress (shared home)
-# Only real job processes (python running one of our CLIs, or the suite script), not shells whose
-# command line merely mentions them.
-JOB_PATTERN = (r"^ *[0-9]+ +[-0-9:]+ +(\S*python\S* +\S*scripts/(build_engine|eval_coco|run_benchmark|export_onnx|smoke_infer)\.py"
+# Only real job processes (python running any script in scripts/ or analysis/, the suite script, or a
+# C++ binary), not shells whose command line merely mentions them. Columns: pid ppid etime args.
+JOB_PATTERN = (r"^ *[0-9]+ +[0-9]+ +[-0-9:]+ +(\S*python\S* +\S*(scripts|analysis)/[A-Za-z0-9_]+\.py"
                r"|\S*bash +\S*scripts/run_suite\.sh|\S*cpp/build/)")
 
 REMOTE = r"""
@@ -38,7 +38,7 @@ nvidia-smi --query-gpu=index,pci.bus_id --format=csv,noheader
 echo '#PS'
 for p in $(nvidia-smi --query-compute-apps=pid --format=csv,noheader); do ps -o user=,pid= -p $p; done
 echo '#JOBS'
-ps -u "$USER" -o pid=,etime=,args= | grep -E 'PATTERN' | grep -v grep
+ps -u "$USER" -o pid=,ppid=,etime=,args= | grep -E 'PATTERN' | grep -v grep
 """.replace("PATTERN", JOB_PATTERN)
 
 GREEN, YELLOW, RED, DIM, BOLD, RESET = "\033[32m", "\033[33m", "\033[31m", "\033[2m", "\033[1m", "\033[0m"
@@ -125,15 +125,33 @@ def render(results: list[dict], interval: int | None) -> str:
     jobs = [(r["node"], j, r["now"]) for r in results if "jobs" in r for j in r["jobs"]]
     if not jobs:
         lines.append(f"  {DIM}(none running){RESET}")
+    # Hide children of listed jobs (dataloader workers, sweep sub-steps): show the parent once and
+    # its child's progress underneath.
+    by_node = {}
     for node, j, now in jobs:
-        pid, etime, args = j.split(None, 2)
+        pid, ppid, etime, args = j.split(None, 3)
+        by_node.setdefault(node, []).append((pid, ppid, etime, args, now))
+    shown = []
+    for node, procs in by_node.items():
+        pids = {p[0] for p in procs}
+        for pid, ppid, etime, args, now in procs:
+            if ppid not in pids:
+                kids = [c for c in procs if c[1] == pid]
+                shown.append((node, pid, etime, args, now, kids))
+    for node, pid, etime, args, now, kids in shown:
         args = args.split("scripts/", 1)[-1] if "scripts/" in args else args
         lines.append(f"  {node:<9}{pid:>8}  {etime:>10}  {args[:110]}")
         pl = progress_line(node, pid, now)
-        if pl is None and "run_suite.sh" in args:
-            continue  # wrapper script: its child job shows the progress
-        lines.append(f"  {'':<9}{'':>8}  {'':>10}  {GREEN}{pl}{RESET}" if pl
-                     else f"  {'':<9}{'':>8}  {'':>10}  {DIM}(no progress info: started before progress reporting){RESET}")
+        if pl:
+            lines.append(f"  {'':<9}{'':>8}  {'':>10}  {GREEN}{pl}{RESET}")
+        for cpid, _, cet, cargs, _ in kids:
+            if "scripts/" in cargs or "analysis/" in cargs:
+                cname = cargs.split("/", 1)[-1] if "/" in cargs else cargs
+                cname = cname.split("scripts/", 1)[-1].split("analysis/", 1)[-1]
+                cpl = progress_line(node, cpid, now)
+                lines.append(f"  {'':<9}{'':>8}  {'':>10}  └ {cet:>8} {cname[:80]}")
+                if cpl:
+                    lines.append(f"  {'':<9}{'':>8}  {'':>10}    {GREEN}{cpl}{RESET}")
     return "\n".join(lines)
 
 
