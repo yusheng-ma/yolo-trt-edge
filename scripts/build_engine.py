@@ -76,8 +76,8 @@ def main() -> None:
                     help="INT8 only: keep layers whose name matches REGEX in FP16 "
                          "(names come from ONNX nodes, e.g. '^/model\\.23/' = detection head)")
     ap.add_argument("--int8-layers", metavar="REGEX",
-                    help="INT8 only: force layers matching REGEX to INT8 and ALL other layers to FP16 "
-                         "(per-group sensitivity sweeps)")
+                    help="INT8 only: force conv/matmul layers matching REGEX to INT8 (other matching layers "
+                         "unconstrained) and ALL non-matching layers to FP16 (per-group sensitivity sweeps)")
     ap.add_argument("--calib-cache", type=Path,
                     help="INT8 only: reuse this calibration cache (skips calibration if it exists)")
     ap.add_argument("--timing-cache", default="auto",
@@ -149,8 +149,12 @@ def main() -> None:
             if not all(o.dtype in (trt.float32, trt.float16) for o in outs):
                 continue
             if pat.search(layer.name):
-                layer.precision = trt.int8
-                forced_int8.append(layer.name)
+                # Force INT8 only on the math layers (conv / matmul). Other layers of the group
+                # (activations, softmax, ...) stay unconstrained: some have no INT8 kernel at all
+                # (e.g. Softmax), and activations are normally fused into the INT8 conv anyway.
+                if layer.type in (trt.LayerType.CONVOLUTION, trt.LayerType.MATRIX_MULTIPLY):
+                    layer.precision = trt.int8
+                    forced_int8.append(layer.name)
             else:
                 layer.precision = trt.float16
                 for k in range(layer.num_outputs):
