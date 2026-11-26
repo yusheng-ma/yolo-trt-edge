@@ -48,8 +48,10 @@ def require_idle() -> None:
                          "are skipped).")
 
 
-def run(cmd: list[str]) -> str:
+def run(cmd: list[str], ok_codes=(0,)) -> str:
     p = subprocess.run(cmd, capture_output=True, text=True)
+    if p.returncode == 4 and 4 in ok_codes:
+        return "NOTHING_TO_QUANTIZE"
     if p.returncode != 0:
         print(p.stdout[-2000:], p.stderr[-2000:])
         raise SystemExit(f"failed: {' '.join(cmd[:4])} ...")
@@ -92,8 +94,15 @@ def main() -> None:
             engine = C.ENGINES / f"yolo11n_640_int8_minmax_{variant}_{gtag}.engine"
             if not engine.exists():
                 require_idle()
-                run([PY, S[0], "--precision", "int8", "--calib", "minmax", "--calib-cache", str(args.calib_cache),
-                     "--int8-layers", regex, "--name", variant])
+                out = run([PY, S[0], "--precision", "int8", "--calib", "minmax", "--calib-cache",
+                           str(args.calib_cache), "--int8-layers", regex, "--name", variant], ok_codes=(0, 4))
+                if out == "NOTHING_TO_QUANTIZE":
+                    meta_rows.append({"group": gname, "variant": variant, "regex": regex, "int8_layers_forced": 0,
+                                      "fp16_layers_pinned": "", "precision_constraints": "skipped: no conv/matmul",
+                                      "conv_kernels_int8_out": 0, "build_seconds": "", "build_commit": C.git_commit()})
+                    print(f"[{k + 1}/{len(plan)}] {gname:<28s} skipped (no conv/matmul)", flush=True)
+                    prog.update(k + 1)
+                    continue
         info = json.loads(engine.with_suffix(".json").read_text()) if engine.with_suffix(".json").exists() else {}
         meta_rows.append({"group": gname, "variant": variant, "regex": regex or "",
                           "int8_layers_forced": info.get("int8_layers_forced", 0),

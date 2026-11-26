@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import sys
 import os
 import time
 from pathlib import Path
@@ -161,7 +162,8 @@ def main() -> None:
                     layer.set_output_type(k, trt.float16)
                 pinned.append(layer.name)
         if not forced_int8:
-            raise SystemExit(f"--int8-layers {args.int8_layers!r} matched no layer")
+            print(f"--int8-layers {args.int8_layers!r} matched no conv/matmul layer", flush=True)
+            sys.exit(4)  # distinct exit code: nothing to quantize in this group
         config.set_flag(trt.BuilderFlag.OBEY_PRECISION_CONSTRAINTS)
         print(f"forced {len(forced_int8)} layers to INT8, pinned {len(pinned)} to FP16", flush=True)
 
@@ -189,12 +191,22 @@ def main() -> None:
     constraints = "obey" if config.get_flag(trt.BuilderFlag.OBEY_PRECISION_CONSTRAINTS) else "none"
     if blob is None and args.int8_layers:
         # Some forced combinations have no kernel at all (e.g. a depthwise conv fused with an add in
-        # INT8). Fall back to PREFER: TensorRT keeps the requested precision where it can.
-        print("OBEY_PRECISION_CONSTRAINTS build failed; retrying with PREFER_PRECISION_CONSTRAINTS", flush=True)
-        config.clear_flag(trt.BuilderFlag.OBEY_PRECISION_CONSTRAINTS)
-        config.set_flag(trt.BuilderFlag.PREFER_PRECISION_CONSTRAINTS)
-        blob = builder.build_serialized_network(network, config)
-        constraints = "prefer (obey failed)"
+        # INT8). Retry with the group's depthwise convs left unconstrained. (PREFER is not used: it
+        # turns the FP16 pins into hints too, and TensorRT then quantizes layers outside the group.)
+        unforced = []
+        for i in range(network.num_layers):
+            layer = network.get_layer(i)
+            if layer.name in forced_int8 and layer.type == trt.LayerType.CONVOLUTION:
+                conv = layer
+                conv.__class__ = trt.IConvolutionLayer
+                if conv.num_groups > 1:
+                    layer.reset_precision()
+                    unforced.append(layer.name)
+        if unforced:
+            print(f"OBEY build failed; retrying with {len(unforced)} grouped/depthwise conv(s) unconstrained", flush=True)
+            forced_int8 = [n for n in forced_int8 if n not in unforced]
+            blob = builder.build_serialized_network(network, config)
+            constraints = f"obey ({len(unforced)} depthwise convs unconstrained)"
     if blob is None:
         raise SystemExit("engine build failed")
     out.write_bytes(bytes(blob))
