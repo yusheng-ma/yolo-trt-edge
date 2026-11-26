@@ -1,5 +1,19 @@
 # DEVLOG
 
+## 2026-11-26 — Nsight Systems kernel trace: measured thread blocks and GPU idle gaps
+- Done: `scripts/trace_kernels.py` runs an engine under `nsys profile -t cuda,nvtx` (no hardware counters needed), exports SQLite and maps every kernel of one inference to its TensorRT layer (NVTX layer range ↔ launch call via correlationId). Per kernel: grid/block dims, registers, shared memory, GPU duration (no profiler sync added), idle gap before it. Plots: `analysis/plot_kernels.py`. The git dirty check now also flags untracked files in code dirs.
+- Numbers (RTX 4090, last of 20 synchronous inferences after 50 warmup; results/nsys/*_kernels.csv, results/nsys/summary.csv, results/nsys/kernels_blocks.png, results/nsys/kernels_timeline.png; commit 37bbdc4):
+  | Engine | kernels | GPU span µs | Σ kernel time µs | Σ idle gaps µs | GPU busy | median kernel µs |
+  |---|---|---|---|---|---|---|
+  | FP16 | 176 | 606.3 | 489.1 | 117.2 | 80.7% | 2.46 |
+  | INT8 minmax | 161 | 512.8 | 409.3 | 103.5 | 79.8% | 2.43 |
+  - Derived (tactic-name) block counts match the measured grid size for 78/79 FP16 and 80/80 INT8 conv layers. The one miss is `/model.10/m/m.0/attn/pe/conv/Conv` (a depthwise conv kernel whose tile name means something else): derived 520 blocks, measured 64.
+  - Measured, all conv layers: FP16 75 of 85 and INT8 81 of 88 launch fewer than 128 blocks (< 1 wave). (Corrects the derived "71 of 79 / 8 layers ≥ 1 wave": with nsys it is 10 FP16 layers ≥ 1 wave counting the 6 depthwise convs now measured, and model.10 attn.pe is < 1 wave. results/roofline/*_waves_*.png still show the derived counts.)
+- Problems / surprises:
+  - The GPU is idle ~20% of each inference: ~0.6–0.7 µs between consecutive kernels (close to the 0.77 µs per-kernel floor measured with a CUDA graph in W2-2), times ~170 kernels. Fewer kernels (more fusion) or CUDA graphs are the levers, not faster math.
+  - The nsys GPU span (606 µs FP16) is longer than run_benchmark's median (547 µs); tracing adds some overhead. run_benchmark stays the latency reference; nsys is used for structure (blocks, gaps, order).
+- Next: W2-4 sensitivity sweep.
+
 ## 2026-11-26 — W2-3: per-layer roofline (RTX 4090)
 - Done: `analysis/roofline.py`: per fused layer, analytical FLOPs (conv / matmul / pooling exact from shapes; element-wise approximated as 1 op per output element, flagged) and compulsory bytes (inputs + outputs + weights at their datatypes), math ceiling by the layer's datatype, roofline time with the DRAM and the L2 bandwidth ceiling, and thread blocks / SMs from the tactic's tile size. Sanity check: FP16 conv FLOPs sum to ~6.5 GFLOP (22.9 µs at 286 TFLOPS), matching the published 6.5 GFLOPs of YOLO11n.
 - Numbers (RTX 4090; results/roofline/*_roofline.csv, *_roofline.png, summary.csv; commit d652ac3; ceilings from results/ceilings.csv run 140a2f6):

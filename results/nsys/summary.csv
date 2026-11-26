@@ -1,0 +1,3 @@
+date,commit,engine,gpu,kernels,unmapped_kernels,gpu_span_us,sum_kernel_us,sum_gaps_us,gpu_busy_pct,median_kernel_us,iters,warmup
+2026-11-26,37bbdc4,yolo11n_640_fp16_rtx4090,NVIDIA GeForce RTX 4090,176,0,606.3,489.1,117.2,80.7,2.46,20,50
+2026-11-26,37bbdc4,yolo11n_640_int8_minmax_rtx4090,NVIDIA GeForce RTX 4090,161,0,512.8,409.3,103.5,79.8,2.43,20,50
