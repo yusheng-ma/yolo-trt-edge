@@ -1,5 +1,19 @@
 # DEVLOG
 
+## 2026-11-26 — W2-1: per-layer table (engine inspector + TensorRT profiler)
+- Done: `scripts/profile_layers.py`: every fused TensorRT layer mapped to its ONNX nodes and YOLO block, with shapes, dtypes, conv params, tactic and profiler time (median of 500 runs after 50 warmup). Ran on the four RTX 4090 engines.
+- Numbers (RTX 4090; results/layers/*.csv, results/layers/summary.csv, results/layers/*_by_block.png; commit 67c2030). Profiler times include per-layer sync overhead (sum of layers = 1.31–1.44x end-to-end), so shares are more reliable than absolute values:
+  | Engine | layers | conv layers / time | Reformat layers / time | PointWise layers / time |
+  |---|---|---|---|---|
+  | FP16 | 217 | 71+12 gemm-conv / 395+51 µs | 49 / 177 µs (23%) | 27 / 85 µs (11%) |
+  | INT8 minmax | 174 | 85 / 395 µs | 48 / 155 µs (24%) | 14 / 44 µs (7%) |
+- Problems / surprises:
+  - INT8 convolutions take the same total time as FP16 convolutions (395 µs). The INT8 end-to-end gain comes from fusion (SiLU fused into the conv in INT8, separate PointWise layers in FP16) and slightly fewer reformats, not from faster math.
+  - Reformat layers (layout/precision conversions, no useful math) are ~a quarter of the profiled time in every precision.
+  - Layers are tiny: the largest INT8 layer is ~8 µs (1.2%); the detection head (model.23) is ~26% of the time.
+  - The end-to-end latency measured inside profile_layers (no profiler attached) differs from run_benchmark by 5–8% (e.g. FP16 0.590 vs 0.547 ms); fewer iterations and no clock sampling there. run_benchmark stays the reference for latency.
+- Next: W2-2 measured ceilings (memory bandwidth, FP32/FP16/INT8 GEMM throughput) next to whitepaper specs, then W2-3 analytical FLOPs/bytes and roofline.
+
 ## 2026-11-26 — INT8 with the detection head pinned to FP16
 - Done: `build_engine.py --fp16-layers REGEX` pins matching layers to FP16 (OBEY_PRECISION_CONSTRAINTS). Built INT8 engines with the whole detection head (`^/model\.23/`, 88 of 392 TensorRT layers) in FP16, for both calibrators.
 - Numbers (RTX 4090; results/coco_eval.csv, results/benchmark.csv; commit e78db40):

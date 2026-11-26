@@ -1,0 +1,5 @@
+date,commit,engine,gpu,n_layers,warmup,runs,e2e_median_ms,sum_layer_median_ms,profiler_overhead_x,n_reformat,reformat_ms,tensorrt
+2026-11-26,67c2030,yolo11n_640_fp32_rtx4090,NVIDIA GeForce RTX 4090,286,50,500,0.9082,1.1930,1.31,41,0.1274,10.16.1.11
+2026-11-26,67c2030,yolo11n_640_fp16_rtx4090,NVIDIA GeForce RTX 4090,217,50,500,0.5895,0.7708,1.31,49,0.1767,10.16.1.11
+2026-11-26,67c2030,yolo11n_640_int8_minmax_rtx4090,NVIDIA GeForce RTX 4090,174,50,500,0.4581,0.6606,1.44,48,0.1554,10.16.1.11
+2026-11-26,67c2030,yolo11n_640_int8_entropy_rtx4090,NVIDIA GeForce RTX 4090,175,50,500,0.4924,0.6633,1.35,49,0.1590,10.16.1.11
