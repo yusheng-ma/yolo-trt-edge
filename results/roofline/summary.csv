@@ -1,0 +1,4 @@
+date,commit,engine,gpu,layers,sum_measured_us,e2e_median_us,sum_roof_dram_us,sum_roof_l2_us,sum_math_only_us,conv_layers,conv_with_tile_info,conv_under_one_wave,time_share_under_one_wave_pct,bw_dram_gbs,bw_l2_gbs
+2026-11-26,d652ac3,yolo11n_640_fp32_rtx4090,NVIDIA GeForce RTX 4090,222,1192.9,908.2,428.9,174.2,112.1,85,55,18,14.9,955.86,3783.83
+2026-11-26,d652ac3,yolo11n_640_fp16_rtx4090,NVIDIA GeForce RTX 4090,174,770.7,589.5,181.2,53.6,22.9,85,79,71,50.5,955.86,3783.83
+2026-11-26,d652ac3,yolo11n_640_int8_minmax_rtx4090,NVIDIA GeForce RTX 4090,161,660.7,458.1,108.5,30.9,10.8,88,80,74,52.2,955.86,3783.83

@@ -1,5 +1,20 @@
 # DEVLOG
 
+## 2026-11-26 — W2-3: per-layer roofline (RTX 4090)
+- Done: `analysis/roofline.py`: per fused layer, analytical FLOPs (conv / matmul / pooling exact from shapes; element-wise approximated as 1 op per output element, flagged) and compulsory bytes (inputs + outputs + weights at their datatypes), math ceiling by the layer's datatype, roofline time with the DRAM and the L2 bandwidth ceiling, and thread blocks / SMs from the tactic's tile size. Sanity check: FP16 conv FLOPs sum to ~6.5 GFLOP (22.9 µs at 286 TFLOPS), matching the published 6.5 GFLOPs of YOLO11n.
+- Numbers (RTX 4090; results/roofline/*_roofline.csv, *_roofline.png, summary.csv; commit d652ac3; ceilings from results/ceilings.csv run 140a2f6):
+  | Engine | e2e median µs (profile run) | Σ roofline, DRAM µs | Σ roofline, L2 µs | Σ math-only µs | conv layers < 1 wave (of those with tile info) | share of profiled time in them |
+  |---|---|---|---|---|---|---|
+  | FP32 | 908 | 429 | 174 | 112 | 18 of 55 | 15% |
+  | FP16 | 590 | 181 | 54 | 23 | 71 of 79 | 51% |
+  | INT8 minmax | 458 | 109 | 31 | 11 | 74 of 80 | 52% |
+- Problems / surprises:
+  - Almost every layer sits one to two orders of magnitude below both the bandwidth and the math roof. The classic roofline (max of math time, DRAM time) summed over layers explains only ~31% (FP16) / ~24% (INT8) of the end-to-end latency; with the L2 ceiling it is ~9% / ~7%.
+  - Most FP16/INT8 conv layers launch fewer thread blocks than the 4090 has SMs (< 1 wave), so most SMs are idle during them; these layers hold about half of the profiled time. This, plus per-kernel overhead and reformats (W2-1), is where batch-1 YOLO11n time goes — consistent with latency not changing with a 7% SM clock change. Bigger INT8 math throughput cannot help such layers.
+  - Caveats: profiled times include per-layer sync overhead (attained throughput is a lower bound); the wave estimate ignores split-K and multiple blocks per SM; some tactics (depthwise convs, first-layer INT8 kernel) have no tile size in their names; the L2 ceiling is a lower bound.
+  - Implication for the performance model (W3): `max(FLOPs/peak, bytes/BW)` alone will badly under-predict; it needs an SM-utilization term (waves) and a per-kernel overhead term.
+- Next: W2-4 sensitivity sweep (block level first), with the timing cache and calibration cache to keep builds short.
+
 ## 2026-11-26 — W2-2: measured GPU ceilings (RTX 4090)
 - Done: `analysis/ceilings.py` measures DRAM bandwidth, FP32 / FP16 (FP32 and FP16 accumulate) / INT8 GEMM throughput and per-kernel overhead with CUDA events; whitepaper specs with sources in `analysis/gpu_specs.csv` (verified against the PDFs on 2026-11-26: Ada whitepaper Appendix A Table 2 pp.29–30; GA102 whitepaper v2 Table 9 pp.44–45; dense values, not the sparsity ones).
 - Numbers (RTX 4090, idle; results/ceilings.csv; commit a8263c9; SM clock median 2460 MHz, not locked):
