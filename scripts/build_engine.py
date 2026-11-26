@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import os
 import time
 from pathlib import Path
@@ -49,6 +50,8 @@ def make_calibrator(trt, kind: str, images: list[Path], imgsz: int, cache: Path,
             torch.cuda.synchronize()
             self.k += 1
             prog.update(self.k)
+            if self.k == len(self.images):
+                prog.phase("build (kernel autotuning)")  # calibration done; TensorRT now tunes kernels
             if self.k % 100 == 0:
                 print(f"  calibration {self.k}/{len(self.images)}", flush=True)
             return [int(self.buf.data_ptr())]
@@ -69,6 +72,10 @@ def main() -> None:
     ap.add_argument("--calib", choices=["entropy", "minmax"], default="entropy", help="INT8 only")
     ap.add_argument("--calib-images", type=int, default=512, help="INT8 only; from train2017")
     ap.add_argument("--workspace-gb", type=float, default=4.0)
+    ap.add_argument("--fp16-layers", metavar="REGEX",
+                    help="INT8 only: keep layers whose name matches REGEX in FP16 "
+                         "(names come from ONNX nodes, e.g. '^/model\\.23/' = detection head)")
+    ap.add_argument("--name", help="extra tag in the engine file name, e.g. 'head16'")
     ap.add_argument("--out", type=Path, help="default: $EDGE_YOLO_ENGINES/<onnx>_<precision>[_<calib>]_<gpu>.engine")
     args = ap.parse_args()
 
@@ -79,7 +86,9 @@ def main() -> None:
     import torch
 
     gpu = torch.cuda.get_device_name(0)
-    tag = args.precision + (f"_{args.calib}" if args.precision == "int8" else "")
+    if args.fp16_layers and args.precision != "int8":
+        raise SystemExit("--fp16-layers only makes sense with --precision int8")
+    tag = args.precision + (f"_{args.calib}" if args.precision == "int8" else "") + (f"_{args.name}" if args.name else "")
     out = args.out or C.ENGINES / f"{args.onnx.stem}_{tag}_{C.gpu_tag(gpu)}.engine"
     out.parent.mkdir(parents=True, exist_ok=True)
 
@@ -98,6 +107,26 @@ def main() -> None:
     config.clear_flag(trt.BuilderFlag.TF32)
     config.profiling_verbosity = trt.ProfilingVerbosity.DETAILED  # keep layer info for the inspector (W2)
     calib_cache = None
+    pinned = []
+    if args.fp16_layers:
+        # Per-layer precision: pin matching layers (and their float outputs) to FP16 and make
+        # TensorRT obey it; all other layers may still use INT8.
+        pat = re.compile(args.fp16_layers)
+        for i in range(network.num_layers):
+            layer = network.get_layer(i)
+            if not pat.search(layer.name):
+                continue
+            outs = [layer.get_output(k) for k in range(layer.num_outputs)]
+            if not all(o.dtype in (trt.float32, trt.float16) for o in outs):
+                continue  # shape / int layers: leave alone
+            layer.precision = trt.float16
+            for k in range(layer.num_outputs):
+                layer.set_output_type(k, trt.float16)
+            pinned.append(layer.name)
+        if not pinned:
+            raise SystemExit(f"--fp16-layers {args.fp16_layers!r} matched no layer")
+        config.set_flag(trt.BuilderFlag.OBEY_PRECISION_CONSTRAINTS)
+        print(f"pinned {len(pinned)} of {network.num_layers} layers to FP16", flush=True)
     prog = C.Progress(f"build_engine {tag}")
     if args.precision in ("fp16", "int8"):
         config.set_flag(trt.BuilderFlag.FP16)
@@ -125,7 +154,8 @@ def main() -> None:
             "calib_source": "coco train2017, random sample seed 0" if args.precision == "int8" else None,
             "tf32": False, "workspace_gb": args.workspace_gb, "imgsz": imgsz, "gpu": gpu,
             "tensorrt": trt.__version__, "commit": C.git_commit(), "build_seconds": round(build_s, 1),
-            "size_mb": round(out.stat().st_size / 2**20, 2)}
+            "size_mb": round(out.stat().st_size / 2**20, 2),
+            "fp16_layers_regex": args.fp16_layers, "fp16_layers_pinned": len(pinned)}
     out.with_suffix(".json").write_text(json.dumps(meta, indent=2))
     print(json.dumps(meta, indent=2))
 
