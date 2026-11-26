@@ -180,7 +180,10 @@ def main() -> None:
         config.set_flag(trt.BuilderFlag.INT8)
         calib_cache = args.calib_cache or out.with_suffix(".calib.cache")
         images = C.calib_image_list(args.calib_images)
-        prog.phase("calibrate + build", total=len(images))
+        if calib_cache.exists():
+            prog.phase("build (calibration cache reused)")
+        else:
+            prog.phase("calibrate + build", total=len(images))
         config.int8_calibrator = make_calibrator(trt, args.calib, images, imgsz, calib_cache, prog)
     else:
         prog.phase("build (kernel autotuning)")
