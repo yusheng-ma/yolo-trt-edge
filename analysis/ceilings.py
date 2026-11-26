@@ -1,0 +1,194 @@
+#!/usr/bin/env python3
+"""Measure the practical ceilings of one GPU for the roofline / performance model.
+
+    dram_copy_bandwidth   : device-to-device copy of a large buffer (read + write bytes)
+    dram_read_bandwidth   : sum-reduction of a large buffer (read bytes)
+    fp32_tflops           : FP32 GEMM, TF32 disabled (CUDA cores)
+    fp16_tensor_fp32acc_tflops / fp16_tensor_fp16acc_tflops : FP16 GEMM on tensor cores
+    int8_tensor_tops      : INT8 GEMM (torch._int_mm, int32 accumulate)
+    kernel_overhead_*_us  : GPU time per tiny kernel, 2000 back to back: launched from Python,
+                            and replayed from a CUDA graph (GPU-side floor, no CPU launch cost)
+
+Each value is the best (max throughput / min overhead) over a few sizes, median over reps,
+timed with CUDA events. Whitepaper specs come from analysis/gpu_specs.csv (with source).
+Refuses to run on a busy GPU. Appends to results/ceilings.csv.
+
+Example:
+    CUDA_VISIBLE_DEVICES=0 python analysis/ceilings.py
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import datetime as dt
+import os
+import sys
+from pathlib import Path
+
+os.environ.setdefault("CUDA_DEVICE_ORDER", "PCI_BUS_ID")
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "scripts"))
+
+import numpy as np
+import pynvml
+
+import common as C
+from run_benchmark import NvmlSampler, gpu_processes
+
+FIELDS = ["date", "commit", "gpu", "metric", "measured", "unit", "spec", "measured_over_spec", "best_size",
+          "reps", "sm_clock_mhz_median", "mem_clock_mhz_median", "temp_c_max", "power_w_median",
+          "clocks_locked", "torch", "spec_source", "spec_verified"]
+
+
+def time_ms(fn, reps: int, stream) -> float:
+    import torch
+
+    times = []
+    for _ in range(reps):
+        s, e = torch.cuda.Event(enable_timing=True), torch.cuda.Event(enable_timing=True)
+        s.record(stream)
+        fn()
+        e.record(stream)
+        e.synchronize()
+        times.append(s.elapsed_time(e))
+    return float(np.median(times))
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--reps", type=int, default=20)
+    ap.add_argument("--dry-run", action="store_true")
+    args = ap.parse_args()
+
+    vis = os.environ.get("CUDA_VISIBLE_DEVICES", "")
+    if not vis.isdigit():
+        raise SystemExit("Set CUDA_VISIBLE_DEVICES to exactly one GPU index (shared server policy).")
+    pynvml.nvmlInit()
+    h = pynvml.nvmlDeviceGetHandleByIndex(int(vis))
+    if gpu_processes(h) and not args.dry_run:
+        raise SystemExit("GPU is busy; ceilings would be invalid. Aborting.")
+
+    import torch
+
+    torch.backends.cuda.matmul.allow_tf32 = False
+    torch.backends.cudnn.allow_tf32 = False
+    gpu = torch.cuda.get_device_name(0)
+    stream = torch.cuda.Stream()
+    results = {}  # metric -> (value, unit, size)
+    prog = C.Progress("ceilings", total=6)
+
+    sampler = NvmlSampler(h)
+    sampler.start()
+    with torch.cuda.stream(stream):
+        # --- memory bandwidth ---
+        best_copy = best_read = (0.0, "")
+        for mib in (256, 1024, 2048):
+            n = mib * 2**20 // 4
+            a = torch.empty(n, dtype=torch.float32, device="cuda").uniform_()
+            b = torch.empty_like(a)
+            for _ in range(3):
+                b.copy_(a)
+            ms = time_ms(lambda: b.copy_(a), args.reps, stream)
+            best_copy = max(best_copy, (2 * a.numel() * 4 / ms / 1e6, f"{mib}MiB"))
+            ms = time_ms(lambda: a.sum(), args.reps, stream)
+            best_read = max(best_read, (a.numel() * 4 / ms / 1e6, f"{mib}MiB"))
+            del a, b
+        results["dram_copy_bandwidth"] = (best_copy[0], "GB/s", best_copy[1])
+        results["dram_read_bandwidth"] = (best_read[0], "GB/s", best_read[1])
+        prog.update(1)
+
+        # --- GEMMs ---
+        def gemm(dtype, sizes, metric, unit, fp16acc=False):
+            best = (0.0, "")
+            if hasattr(torch.backends.cuda.matmul, "allow_fp16_accumulation"):
+                torch.backends.cuda.matmul.allow_fp16_accumulation = fp16acc
+            elif fp16acc:
+                print("torch has no allow_fp16_accumulation; skipping", metric)
+                return
+            for n in sizes:
+                if dtype == torch.int8:
+                    x = torch.randint(-64, 64, (n, n), dtype=torch.int8, device="cuda")
+                    y = torch.randint(-64, 64, (n, n), dtype=torch.int8, device="cuda").t().contiguous().t()
+                    fn = lambda: torch._int_mm(x, y)
+                else:
+                    x = torch.randn(n, n, dtype=dtype, device="cuda")
+                    y = torch.randn(n, n, dtype=dtype, device="cuda")
+                    fn = lambda: torch.mm(x, y)
+                for _ in range(3):
+                    fn()
+                ms = time_ms(fn, args.reps, stream)
+                best = max(best, (2 * n**3 / ms / 1e9, f"{n}^3"))
+                del x, y
+            results[metric] = (best[0], unit, best[1])
+
+        gemm(torch.float32, (4096, 8192), "fp32_tflops", "TFLOPS")
+        prog.update(2)
+        gemm(torch.float16, (4096, 8192, 16384), "fp16_tensor_fp32acc_tflops", "TFLOPS")
+        prog.update(3)
+        gemm(torch.float16, (4096, 8192, 16384), "fp16_tensor_fp16acc_tflops", "TFLOPS", fp16acc=True)
+        prog.update(4)
+        gemm(torch.int8, (4096, 8192, 16384), "int8_tensor_tops", "TOPS")
+        if hasattr(torch.backends.cuda.matmul, "allow_fp16_accumulation"):
+            torch.backends.cuda.matmul.allow_fp16_accumulation = False
+        prog.update(5)
+
+        # --- per-kernel overhead: many tiny kernels back to back ---
+        t = torch.zeros(1, device="cuda")
+        k = 2000
+        for _ in range(100):
+            t.add_(1)
+
+        def tiny():
+            for _ in range(k):
+                t.add_(1)
+
+        ms = time_ms(tiny, max(5, args.reps // 4), stream)
+        results["kernel_overhead_python_us"] = (ms * 1000 / k, "us", "1 elem x 2000, Python launches")
+        # Same kernels captured in a CUDA graph: removes Python/CPU launch cost -> GPU-side floor.
+        g = torch.cuda.CUDAGraph()
+        with torch.cuda.graph(g, stream=stream):
+            tiny()
+        g.replay()
+        ms = time_ms(g.replay, max(5, args.reps // 4), stream)
+        results["kernel_overhead_graph_us"] = (ms * 1000 / k, "us", "1 elem x 2000, CUDA graph")
+        prog.update(6)
+    st = sampler.stop()
+    prog.close()
+
+    specs = {}
+    for r in csv.DictReader((REPO / "analysis/gpu_specs.csv").open()):
+        if r["gpu"] == gpu:
+            specs[r["metric"]] = r
+    spec_alias = {"dram_copy_bandwidth": "dram_bandwidth", "dram_read_bandwidth": "dram_bandwidth"}
+
+    rows = []
+    for metric, (val, unit, size) in results.items():
+        sp = specs.get(spec_alias.get(metric, metric))
+        spec = float(sp["value"]) if sp else None
+        rows.append({
+            "date": dt.date.today().isoformat(), "commit": C.git_commit(), "gpu": gpu, "metric": metric,
+            "measured": f"{val:.2f}", "unit": unit, "spec": sp["value"] if sp else "",
+            "measured_over_spec": f"{val / spec:.3f}" if spec else "", "best_size": size, "reps": args.reps,
+            "sm_clock_mhz_median": int(np.median(st[:, 0])), "mem_clock_mhz_median": int(np.median(st[:, 1])),
+            "temp_c_max": int(st[:, 2].max()), "power_w_median": f"{np.median(st[:, 3]):.1f}",
+            "clocks_locked": False, "torch": torch.__version__,
+            "spec_source": sp["source"] if sp else "", "spec_verified": sp["verified"] if sp else "",
+        })
+        print(f"  {metric:<28s} {val:10.2f} {unit:<7s} spec {rows[-1]['spec'] or '-':>7}  "
+              f"ratio {rows[-1]['measured_over_spec'] or '-':>6}  ({size})")
+    print(f"  SM clock median {rows[0]['sm_clock_mhz_median']} MHz, temp max {rows[0]['temp_c_max']} C")
+    if args.dry_run:
+        print("dry run: nothing written")
+        return
+    out = REPO / "results/ceilings.csv"
+    new = not out.exists()
+    with out.open("a", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=FIELDS)
+        if new:
+            w.writeheader()
+        w.writerows(rows)
+    print(f"appended to {out.relative_to(REPO)}")
+
+
+if __name__ == "__main__":
+    main()

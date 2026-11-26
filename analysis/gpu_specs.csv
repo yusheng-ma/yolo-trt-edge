@@ -1,0 +1,11 @@
+gpu,metric,value,unit,source,verified
+NVIDIA GeForce RTX 4090,dram_bandwidth,1008,GB/s,"NVIDIA Ada GPU Architecture whitepaper, Appendix A (GeForce RTX 4090 specs)",no
+NVIDIA GeForce RTX 4090,fp32_tflops,82.6,TFLOPS,"NVIDIA Ada GPU Architecture whitepaper, Appendix A (Peak FP32 TFLOPS, non-Tensor)",no
+NVIDIA GeForce RTX 4090,fp16_tensor_fp32acc_tflops,165.2,TFLOPS,"NVIDIA Ada GPU Architecture whitepaper, Appendix A (Peak FP16 Tensor TFLOPS with FP32 Accumulate, dense)",no
+NVIDIA GeForce RTX 4090,fp16_tensor_fp16acc_tflops,330.3,TFLOPS,"NVIDIA Ada GPU Architecture whitepaper, Appendix A (Peak FP16 Tensor TFLOPS with FP16 Accumulate, dense)",no
+NVIDIA GeForce RTX 4090,int8_tensor_tops,660.6,TOPS,"NVIDIA Ada GPU Architecture whitepaper, Appendix A (Peak INT8 Tensor TOPS, dense)",no
+NVIDIA GeForce RTX 3090,dram_bandwidth,936,GB/s,"NVIDIA Ampere GA102 GPU Architecture whitepaper (GeForce RTX 3090 specs)",no
+NVIDIA GeForce RTX 3090,fp32_tflops,35.6,TFLOPS,"NVIDIA Ampere GA102 GPU Architecture whitepaper (Peak FP32 TFLOPS, non-Tensor)",no
+NVIDIA GeForce RTX 3090,fp16_tensor_fp32acc_tflops,71,TFLOPS,"NVIDIA Ampere GA102 GPU Architecture whitepaper (Peak FP16 Tensor TFLOPS with FP32 Accumulate, dense)",no
+NVIDIA GeForce RTX 3090,fp16_tensor_fp16acc_tflops,142,TFLOPS,"NVIDIA Ampere GA102 GPU Architecture whitepaper (Peak FP16 Tensor TFLOPS with FP16 Accumulate, dense)",no
+NVIDIA GeForce RTX 3090,int8_tensor_tops,284,TOPS,"NVIDIA Ampere GA102 GPU Architecture whitepaper (Peak INT8 Tensor TOPS, dense)",no
