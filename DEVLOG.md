@@ -1,5 +1,17 @@
 # DEVLOG
 
+## 2026-11-26 — W2-4b: leave-one-group-in-FP16 sweep (from all-INT8)
+- Done: `sweep_sensitivity.py --mode one-fp16`: every conv/matmul INT8 except one group, which is pinned to FP16 (same build rule as the all-INT8 reference). Plot: `plot_sensitivity.py --mode one-fp16`. jobmon now shows any scripts/ or analysis/ job with its children.
+- Numbers (RTX 4090; results/sensitivity_loo/*; commit ac72092; subset = first 500 val images):
+  - All-INT8 reference: subset mAP 0.4050, latency 467.5 µs (5 runs, spread −3.2/+2.5 µs). All-FP16: +2.30 points, +77.0 µs.
+  - Reverting one group costs +1.5 to +22.0 µs (all above the noise band). Cheapest: model.10 +1.5, model.9 +2.5, model.17 +4.2, model.23 rest +6.5. Most expensive: model.23 cls +22.0, box +19.9, model.8 +15.6.
+  - Recovery: model.10 +0.71, model.23 rest (dfl conv) +0.46, model.4 +0.40, model.5 +0.23, model.23 cls +0.19; 12 groups show a small negative "recovery" (−0.02 to −0.36).
+- Problems / surprises:
+  - Latency is still not additive from this end: single-group costs sum to +227 µs, reverting everything costs +77 µs (each revert creates two FP16↔INT8 boundaries).
+  - mAP on the 500-image subset is noisy at this scale: negative recoveries, and the single-group recoveries sum to +0.54 vs. +2.30 for all-FP16. Signals consistent across both sweeps: model.10 (−0.59 one-INT8 / +0.71 revert) and model.23 rest (−0.48 / +0.46). model.1 is not consistent (−0.77 / −0.18).
+  - Promising candidates: model.10 and model.23 rest recover the most for the least latency.
+- Next: decide on full-val (5000) evaluation of the sweep engines and on a selection method that does not assume additivity (see proposal).
+
 ## 2026-11-26 — W2-4: per-group INT8 sensitivity sweep (one group INT8, rest FP16)
 - Done: `build_engine.py --int8-layers` (forces the group's conv/matmul layers to INT8, pins every other layer to FP16, OBEY_PRECISION_CONSTRAINTS; if a forced combination has no kernel, the group's depthwise convs are left unconstrained), `--calib-cache` (reuse minmax scales), shared timing cache (rebuild ~3 s instead of ~100 s). `scripts/sweep_sensitivity.py` runs 26 groups (model.0–22, head split into box / cls / rest) + all-FP16 and all-INT8 references; subset mAP (first 500 val images, ranking only) + run_benchmark latency; FP16 re-measured every 6 groups. Plot: `analysis/plot_sensitivity.py`.
 - Numbers (RTX 4090; results/sensitivity/sensitivity.csv, groups.csv, eval_subset.csv, bench.csv, sensitivity.png; commit f7eded6):

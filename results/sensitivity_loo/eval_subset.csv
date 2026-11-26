@@ -1,0 +1,23 @@
+date,commit,variant,backend,precision,imgsz,n_images,conf,iou,max_det,mAP50_95,mAP50,device,versions,note
+2026-11-26,ac72092,loo_ref_all-INT8,trt,mixed,640,500,0.001,0.7,300,0.4050,0.5673,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,leave-one-group-in-FP16 sweep
+2026-11-26,ac72092,loo_m00,trt,mixed,640,500,0.001,0.7,300,0.4036,0.5678,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,leave-one-group-in-FP16 sweep
+2026-11-26,ac72092,loo_m01,trt,mixed,640,500,0.001,0.7,300,0.4032,0.5651,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,leave-one-group-in-FP16 sweep
+2026-11-26,ac72092,loo_m02,trt,mixed,640,500,0.001,0.7,300,0.4014,0.5645,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,leave-one-group-in-FP16 sweep
+2026-11-26,ac72092,loo_m03,trt,mixed,640,500,0.001,0.7,300,0.4048,0.5653,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,leave-one-group-in-FP16 sweep
+2026-11-26,ac72092,loo_m04,trt,mixed,640,500,0.001,0.7,300,0.4090,0.5715,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,leave-one-group-in-FP16 sweep
+2026-11-26,ac72092,loo_m05,trt,mixed,640,500,0.001,0.7,300,0.4073,0.5703,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,leave-one-group-in-FP16 sweep
+2026-11-26,ac72092,loo_m06,trt,mixed,640,500,0.001,0.7,300,0.4046,0.5642,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,leave-one-group-in-FP16 sweep
+2026-11-26,ac72092,loo_m07,trt,mixed,640,500,0.001,0.7,300,0.4042,0.5651,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,leave-one-group-in-FP16 sweep
+2026-11-26,ac72092,loo_m08,trt,mixed,640,500,0.001,0.7,300,0.4026,0.5661,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,leave-one-group-in-FP16 sweep
+2026-11-26,ac72092,loo_m09,trt,mixed,640,500,0.001,0.7,300,0.4055,0.5700,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,leave-one-group-in-FP16 sweep
+2026-11-26,ac72092,loo_m10,trt,mixed,640,500,0.001,0.7,300,0.4121,0.5747,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,leave-one-group-in-FP16 sweep
+2026-11-26,ac72092,loo_m13,trt,mixed,640,500,0.001,0.7,300,0.4047,0.5656,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,leave-one-group-in-FP16 sweep
+2026-11-26,ac72092,loo_m16,trt,mixed,640,500,0.001,0.7,300,0.4039,0.5645,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,leave-one-group-in-FP16 sweep
+2026-11-26,ac72092,loo_m17,trt,mixed,640,500,0.001,0.7,300,0.4037,0.5663,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,leave-one-group-in-FP16 sweep
+2026-11-26,ac72092,loo_m19,trt,mixed,640,500,0.001,0.7,300,0.4034,0.5648,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,leave-one-group-in-FP16 sweep
+2026-11-26,ac72092,loo_m20,trt,mixed,640,500,0.001,0.7,300,0.4046,0.5652,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,leave-one-group-in-FP16 sweep
+2026-11-26,ac72092,loo_m22,trt,mixed,640,500,0.001,0.7,300,0.4046,0.5670,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,leave-one-group-in-FP16 sweep
+2026-11-26,ac72092,loo_m23_box,trt,mixed,640,500,0.001,0.7,300,0.4057,0.5656,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,leave-one-group-in-FP16 sweep
+2026-11-26,ac72092,loo_m23_cls,trt,mixed,640,500,0.001,0.7,300,0.4069,0.5667,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,leave-one-group-in-FP16 sweep
+2026-11-26,ac72092,loo_m23_rest,trt,mixed,640,500,0.001,0.7,300,0.4096,0.5663,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,leave-one-group-in-FP16 sweep
+2026-11-26,ac72092,loo_ref_all-FP16,trt,mixed,640,500,0.001,0.7,300,0.4280,0.5839,cuda:NVIDIA GeForce RTX 4090,tensorrt 10.16.1.11,leave-one-group-in-FP16 sweep

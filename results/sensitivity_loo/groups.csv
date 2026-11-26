@@ -1,0 +1,29 @@
+group,variant,regex,int8_layers_forced,fp16_layers_pinned,precision_constraints,conv_kernels_int8_out,build_seconds,build_commit
+ref all-INT8,loo_ref_all-INT8,.,83,0,obey (7 depthwise convs unconstrained),79,6.5,ac72092
+model.00,loo_m00,^(?!/model\.0/),82,3,obey (7 depthwise convs unconstrained),78,6.6,ac72092
+model.01,loo_m01,^(?!/model\.1/),82,3,obey (7 depthwise convs unconstrained),78,6.6,ac72092
+model.02,loo_m02,^(?!/model\.2/),79,16,obey (7 depthwise convs unconstrained),75,6.7,ac72092
+model.03,loo_m03,^(?!/model\.3/),82,3,obey (7 depthwise convs unconstrained),78,6.5,ac72092
+model.04,loo_m04,^(?!/model\.4/),79,16,obey (7 depthwise convs unconstrained),75,6.6,ac72092
+model.05,loo_m05,^(?!/model\.5/),82,3,obey (7 depthwise convs unconstrained),78,6.5,ac72092
+model.06,loo_m06,^(?!/model\.6/),74,33,obey (7 depthwise convs unconstrained),70,6.8,ac72092
+model.07,loo_m07,^(?!/model\.7/),82,3,obey (7 depthwise convs unconstrained),78,6.5,ac72092
+model.08,loo_m08,^(?!/model\.8/),74,33,obey (7 depthwise convs unconstrained),70,6.5,ac72092
+model.09,loo_m09,^(?!/model\.9/),81,10,obey (7 depthwise convs unconstrained),77,6.4,ac72092
+model.10,loo_m10,^(?!/model\.10/),81,32,obey,74,5.5,ac72092
+model.11,loo_m11,^(?!/model\.11/),0,,skipped: no conv/matmul,0,,ac72092
+model.12,loo_m12,^(?!/model\.12/),0,,skipped: no conv/matmul,0,,ac72092
+model.13,loo_m13,^(?!/model\.13/),79,16,obey (7 depthwise convs unconstrained),75,6.6,ac72092
+model.14,loo_m14,^(?!/model\.14/),0,,skipped: no conv/matmul,0,,ac72092
+model.15,loo_m15,^(?!/model\.15/),0,,skipped: no conv/matmul,0,,ac72092
+model.16,loo_m16,^(?!/model\.16/),79,16,obey (7 depthwise convs unconstrained),75,6.6,ac72092
+model.17,loo_m17,^(?!/model\.17/),82,3,obey (7 depthwise convs unconstrained),78,6.9,ac72092
+model.18,loo_m18,^(?!/model\.18/),0,,skipped: no conv/matmul,0,,ac72092
+model.19,loo_m19,^(?!/model\.19/),79,16,obey (7 depthwise convs unconstrained),75,6.8,ac72092
+model.20,loo_m20,^(?!/model\.20/),82,3,obey (7 depthwise convs unconstrained),78,6.4,ac72092
+model.21,loo_m21,^(?!/model\.21/),0,,skipped: no conv/matmul,0,,ac72092
+model.22,loo_m22,^(?!/model\.22/),74,33,obey (7 depthwise convs unconstrained),70,6.6,ac72092
+model.23 box (cv2),loo_m23_box,^(?!/model\.23/cv2\.),74,21,obey (7 depthwise convs unconstrained),73,6.4,ac72092
+model.23 cls (cv3),loo_m23_cls,^(?!/model\.23/cv3\.),74,39,obey (1 depthwise convs unconstrained),67,6.4,ac72092
+"model.23 rest (dfl, decode)",loo_m23_rest,^(?!/model\.23/(?!cv2\.|cv3\.)),82,28,obey (7 depthwise convs unconstrained),79,6.3,ac72092
+ref all-FP16,loo_ref_all-FP16,,0,,,,162.9,2663296

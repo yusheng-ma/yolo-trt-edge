@@ -74,7 +74,11 @@ def main() -> None:
     n = len(rows)
     fig, (a1, a2) = plt.subplots(1, 2, figsize=(12, 0.26 * n + 2.2), sharey=True, facecolor=SURFACE)
     y = list(range(n))[::-1]
-    labels = [f"{r['group'].replace(' (dfl, decode)', ' (dfl)')}  ({r['int8_layers_forced']} conv/matmul)" for r in rows]
+    short = lambda g: g.replace(" (dfl, decode)", " (dfl)")
+    if args.mode == "one-int8":
+        labels = [f"{short(r['group'])}  ({r['int8_layers_forced']} conv/matmul)" for r in rows]
+    else:  # forced count there = INT8 layers elsewhere, not this group's size
+        labels = [short(r["group"]) for r in rows]
     for ax in (a1, a2):
         ax.set_facecolor(SURFACE)
         ax.grid(axis="x", color=GRID, linewidth=0.7)
