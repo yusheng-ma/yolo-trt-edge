@@ -82,6 +82,7 @@ def main() -> None:
     ap.add_argument("--iters", type=int, default=1000)
     ap.add_argument("--csv", type=Path, default=C.REPO / "results/benchmark.csv")
     ap.add_argument("--dry-run", action="store_true", help="print only; write nothing (allowed on a busy GPU)")
+    ap.add_argument("--no-plot", action="store_true", help="skip the histogram PNG (sweeps)")
     ap.add_argument("--note", default="")
     args = ap.parse_args()
 
@@ -214,6 +215,21 @@ def main() -> None:
     stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
     np.savetxt(raw_dir / f"{variant}_{gtag}_{stamp}.csv", lat, fmt="%.5f", header="latency_ms", comments="")
 
+    png = None
+    if not args.no_plot:
+        png = save_plot(lat, variant, gpu, gtag, args.iters)
+
+    args.csv.parent.mkdir(parents=True, exist_ok=True)
+    new = not args.csv.exists()
+    with args.csv.open("a", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=CSV_FIELDS)
+        if new:
+            w.writeheader()
+        w.writerow(row)
+    print(f"appended to {args.csv.relative_to(C.REPO)}" + (f", plot {png.relative_to(C.REPO)}" if png else ""))
+
+
+def save_plot(lat, variant, gpu, gtag, iters):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -226,20 +242,12 @@ def main() -> None:
         ax.axvline(v, color="k", ls=ls, lw=1, label=f"{name} {v:.3f} ms")
     ax.set_xlabel("latency per inference (ms)")
     ax.set_ylabel("count")
-    ax.set_title(f"{variant} on {gpu} (batch 1, {args.iters} iters)", fontsize=9)
+    ax.set_title(f"{variant} on {gpu} (batch 1, {iters} iters)", fontsize=9)
     ax.legend(fontsize=8)
     fig.tight_layout()
     png = plots / f"bench_{variant}_{gtag}.png"
     fig.savefig(png, dpi=120)
-
-    args.csv.parent.mkdir(parents=True, exist_ok=True)
-    new = not args.csv.exists()
-    with args.csv.open("a", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=CSV_FIELDS)
-        if new:
-            w.writeheader()
-        w.writerow(row)
-    print(f"appended to {args.csv.relative_to(C.REPO)}, plot {png.relative_to(C.REPO)}")
+    return png
 
 
 if __name__ == "__main__":
