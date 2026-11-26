@@ -1,5 +1,25 @@
 # DEVLOG
 
+## 2026-11-26 — W2-2: measured GPU ceilings (RTX 4090)
+- Done: `analysis/ceilings.py` measures DRAM bandwidth, FP32 / FP16 (FP32 and FP16 accumulate) / INT8 GEMM throughput and per-kernel overhead with CUDA events; whitepaper specs with sources in `analysis/gpu_specs.csv` (**not yet verified against the PDFs**).
+- Numbers (RTX 4090, idle; results/ceilings.csv; commit a8263c9; SM clock median 2460 MHz, not locked):
+  | Metric | Measured | Spec | Measured / spec |
+  |---|---|---|---|
+  | DRAM copy (read+write) | 920 GB/s | 1008 | 0.91 |
+  | DRAM read | 956 GB/s | 1008 | 0.95 |
+  | FP32 GEMM (no TF32) | 58.5 TFLOPS | 82.6 | 0.71 |
+  | FP16 tensor, FP32 acc | 174.0 TFLOPS | 165.2 | 1.05 |
+  | FP16 tensor, FP16 acc | 283.7 TFLOPS | 330.3 | 0.86 |
+  | INT8 tensor | 604.3 TOPS | 660.6 | 0.91 |
+  | Kernel overhead, Python launches | 2.52 µs/kernel | — | — |
+  | Kernel overhead, CUDA graph replay | 0.77 µs/kernel | — | — |
+- Problems / surprises:
+  - FP16 with FP32 accumulate measures above the spec. Likely because the spec is computed at the 2520 MHz boost clock while the card ran higher; not verified (clock sampled at NVML's 50 ms resolution only).
+  - The TensorRT FP16 conv tactics are FP16-accumulate kernels (`..._f16f16_f16f16_f16` in tactic names), so the FP16 roofline should use the FP16-accumulate ceiling.
+  - Average TensorRT layer time (~4 µs, W2-1) is ~5x the 0.77 µs GPU-side floor for a trivial kernel, so per-layer overhead alone does not explain the layer times.
+  - RTX 3090 ceilings not measured: the GPU was in use by another user.
+- Next: W2-3 analytical FLOPs/bytes per fused layer and roofline per precision; 3090 ceilings when its GPU is free.
+
 ## 2026-11-26 — W2-1: per-layer table (engine inspector + TensorRT profiler)
 - Done: `scripts/profile_layers.py`: every fused TensorRT layer mapped to its ONNX nodes and YOLO block, with shapes, dtypes, conv params, tactic and profiler time (median of 500 runs after 50 warmup). Ran on the four RTX 4090 engines.
 - Numbers (RTX 4090; results/layers/*.csv, results/layers/summary.csv, results/layers/*_by_block.png; commit 67c2030). Profiler times include per-layer sync overhead (sum of layers = 1.31–1.44x end-to-end), so shares are more reliable than absolute values:

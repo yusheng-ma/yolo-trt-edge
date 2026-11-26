@@ -1,0 +1,9 @@
+date,commit,gpu,metric,measured,unit,spec,measured_over_spec,best_size,reps,sm_clock_mhz_median,mem_clock_mhz_median,temp_c_max,power_w_median,clocks_locked,torch,spec_source,spec_verified
+2026-11-26,a8263c9,NVIDIA GeForce RTX 4090,dram_copy_bandwidth,920.41,GB/s,1008,0.913,2048MiB,20,2460,10251,67,367.7,False,2.13.0+cu129,"NVIDIA Ada GPU Architecture whitepaper, Appendix A (GeForce RTX 4090 specs)",no
+2026-11-26,a8263c9,NVIDIA GeForce RTX 4090,dram_read_bandwidth,955.84,GB/s,1008,0.948,2048MiB,20,2460,10251,67,367.7,False,2.13.0+cu129,"NVIDIA Ada GPU Architecture whitepaper, Appendix A (GeForce RTX 4090 specs)",no
+2026-11-26,a8263c9,NVIDIA GeForce RTX 4090,fp32_tflops,58.48,TFLOPS,82.6,0.708,4096^3,20,2460,10251,67,367.7,False,2.13.0+cu129,"NVIDIA Ada GPU Architecture whitepaper, Appendix A (Peak FP32 TFLOPS, non-Tensor)",no
+2026-11-26,a8263c9,NVIDIA GeForce RTX 4090,fp16_tensor_fp32acc_tflops,173.98,TFLOPS,165.2,1.053,4096^3,20,2460,10251,67,367.7,False,2.13.0+cu129,"NVIDIA Ada GPU Architecture whitepaper, Appendix A (Peak FP16 Tensor TFLOPS with FP32 Accumulate, dense)",no
+2026-11-26,a8263c9,NVIDIA GeForce RTX 4090,fp16_tensor_fp16acc_tflops,283.65,TFLOPS,330.3,0.859,16384^3,20,2460,10251,67,367.7,False,2.13.0+cu129,"NVIDIA Ada GPU Architecture whitepaper, Appendix A (Peak FP16 Tensor TFLOPS with FP16 Accumulate, dense)",no
+2026-11-26,a8263c9,NVIDIA GeForce RTX 4090,int8_tensor_tops,604.30,TOPS,660.6,0.915,8192^3,20,2460,10251,67,367.7,False,2.13.0+cu129,"NVIDIA Ada GPU Architecture whitepaper, Appendix A (Peak INT8 Tensor TOPS, dense)",no
+2026-11-26,a8263c9,NVIDIA GeForce RTX 4090,kernel_overhead_python_us,2.52,us,,,"1 elem x 2000, Python launches",20,2460,10251,67,367.7,False,2.13.0+cu129,,
+2026-11-26,a8263c9,NVIDIA GeForce RTX 4090,kernel_overhead_graph_us,0.77,us,,,"1 elem x 2000, CUDA graph",20,2460,10251,67,367.7,False,2.13.0+cu129,,
