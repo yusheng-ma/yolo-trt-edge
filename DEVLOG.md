@@ -13,6 +13,8 @@
   - Most FP16/INT8 conv layers launch fewer thread blocks than the 4090 has SMs (< 1 wave), so most SMs are idle during them; these layers hold about half of the profiled time. This, plus per-kernel overhead and reformats (W2-1), is where batch-1 YOLO11n time goes — consistent with latency not changing with a 7% SM clock change. Bigger INT8 math throughput cannot help such layers.
   - Caveats: profiled times include per-layer sync overhead (attained throughput is a lower bound); the wave estimate ignores split-K and multiple blocks per SM; some tactics (depthwise convs, first-layer INT8 kernel) have no tile size in their names; the L2 ceiling is a lower bound.
   - Implication for the performance model (W3): `max(FLOPs/peak, bytes/BW)` alone will badly under-predict; it needs an SM-utilization term (waves) and a per-kernel overhead term.
+  - Visualized in results/roofline/yolo11n_640_fp16_rtx4090_waves_examples.png (blocks → SMs for three layers) and *_waves_all_convs.png (`analysis/plot_waves.py`). The 8 FP16 conv layers with ≥ 1 wave are model.0, three convs in model.2, model.10 attn.pe, model.23 dfl and two model.23 cv3.0 convs; even those mostly end with a partially filled last wave (e.g. 1.56 waves).
+  - Block counts are derived from tactic names (naming convention, not documented; split-K not visible). Next step to make them measured: read actual kernel grid sizes from an Nsight Systems trace (kernel trace needs no hardware counters).
 - Next: W2-4 sensitivity sweep (block level first), with the timing cache and calibration cache to keep builds short.
 
 ## 2026-11-26 — W2-2: measured GPU ceilings (RTX 4090)
