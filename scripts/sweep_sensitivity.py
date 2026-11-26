@@ -98,7 +98,13 @@ def main() -> None:
         meta_rows.append({"group": gname, "variant": variant, "regex": regex or "",
                           "int8_layers_forced": info.get("int8_layers_forced", 0),
                           "fp16_layers_pinned": info.get("fp16_layers_pinned", ""),
-                          "build_seconds": info.get("build_seconds", "")})
+                          "precision_constraints": info.get("precision_constraints", ""),
+                          "conv_kernels_int8_out": info.get("conv_kernels_int8_out", ""),
+                          "build_seconds": info.get("build_seconds", ""), "build_commit": info.get("commit", "")})
+        with (OUT / "groups.csv").open("w", newline="") as f:  # rewritten after every group (survives a stop)
+            w = csv.DictWriter(f, fieldnames=list(meta_rows[0]))
+            w.writeheader()
+            w.writerows(meta_rows)
         if variant not in done_e:
             require_idle()
             run([PY, S[1], "--backend", "trt", "--model", str(engine), "--limit", str(args.subset),
@@ -113,11 +119,6 @@ def main() -> None:
                  "--no-plot", "--csv", str(bench_csv), "--note", f"{args.note}; FP16 drift check after {gname}"])
         prog.update(k + 1)
     prog.close()
-
-    with (OUT / "groups.csv").open("w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=list(meta_rows[0]))
-        w.writeheader()
-        w.writerows(meta_rows)
     print("sweep done")
 
 

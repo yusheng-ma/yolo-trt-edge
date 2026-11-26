@@ -186,6 +186,15 @@ def main() -> None:
     print(f"building {out.name} on {gpu} (TensorRT {trt.__version__}) ...", flush=True)
     t0 = time.time()
     blob = builder.build_serialized_network(network, config)
+    constraints = "obey" if config.get_flag(trt.BuilderFlag.OBEY_PRECISION_CONSTRAINTS) else "none"
+    if blob is None and args.int8_layers:
+        # Some forced combinations have no kernel at all (e.g. a depthwise conv fused with an add in
+        # INT8). Fall back to PREFER: TensorRT keeps the requested precision where it can.
+        print("OBEY_PRECISION_CONSTRAINTS build failed; retrying with PREFER_PRECISION_CONSTRAINTS", flush=True)
+        config.clear_flag(trt.BuilderFlag.OBEY_PRECISION_CONSTRAINTS)
+        config.set_flag(trt.BuilderFlag.PREFER_PRECISION_CONSTRAINTS)
+        blob = builder.build_serialized_network(network, config)
+        constraints = "prefer (obey failed)"
     if blob is None:
         raise SystemExit("engine build failed")
     out.write_bytes(bytes(blob))
@@ -194,6 +203,11 @@ def main() -> None:
     prog.close()
     build_s = time.time() - t0
 
+    # What precision did the conv layers actually get? (from the engine inspector)
+    eng = trt.Runtime(logger).deserialize_cuda_engine(bytes(blob))
+    layers = json.loads(eng.create_engine_inspector().get_engine_information(trt.LayerInformationFormat.JSON))["Layers"]
+    conv_dt = [(l.get("Outputs") or [{}])[0].get("Format/Datatype", "") for l in layers if "Conv" in l.get("LayerType", "")]
+    del eng
     meta = {"engine": out.name, "onnx": args.onnx.name, "precision": args.precision,
             "calib": args.calib if args.precision == "int8" else None,
             "calib_images": args.calib_images if args.precision == "int8" else None,
@@ -204,7 +218,9 @@ def main() -> None:
             "fp16_layers_regex": args.fp16_layers, "fp16_layers_pinned": len(pinned),
             "int8_layers_regex": args.int8_layers, "int8_layers_forced": len(forced_int8),
             "calib_cache": str(calib_cache.name) if calib_cache else None,
-            "timing_cache": timing_path.name if timing_path else None}
+            "timing_cache": timing_path.name if timing_path else None,
+            "precision_constraints": constraints, "conv_kernels": len(conv_dt),
+            "conv_kernels_int8_out": sum(1 for d in conv_dt if "Int8" in d)}
     out.with_suffix(".json").write_text(json.dumps(meta, indent=2))
     print(json.dumps(meta, indent=2))
 
