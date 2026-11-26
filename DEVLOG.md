@@ -1,7 +1,7 @@
 # DEVLOG
 
 ## 2026-11-26 — W2-2: measured GPU ceilings (RTX 4090)
-- Done: `analysis/ceilings.py` measures DRAM bandwidth, FP32 / FP16 (FP32 and FP16 accumulate) / INT8 GEMM throughput and per-kernel overhead with CUDA events; whitepaper specs with sources in `analysis/gpu_specs.csv` (**not yet verified against the PDFs**).
+- Done: `analysis/ceilings.py` measures DRAM bandwidth, FP32 / FP16 (FP32 and FP16 accumulate) / INT8 GEMM throughput and per-kernel overhead with CUDA events; whitepaper specs with sources in `analysis/gpu_specs.csv` (verified against the PDFs on 2026-11-26: Ada whitepaper Appendix A Table 2 pp.29–30; GA102 whitepaper v2 Table 9 pp.44–45; dense values, not the sparsity ones).
 - Numbers (RTX 4090, idle; results/ceilings.csv; commit a8263c9; SM clock median 2460 MHz, not locked):
   | Metric | Measured | Spec | Measured / spec |
   |---|---|---|---|
@@ -14,7 +14,7 @@
   | Kernel overhead, Python launches | 2.52 µs/kernel | — | — |
   | Kernel overhead, CUDA graph replay | 0.77 µs/kernel | — | — |
 - Problems / surprises:
-  - FP16 with FP32 accumulate measures above the spec. Likely because the spec is computed at the 2520 MHz boost clock while the card ran higher; not verified (clock sampled at NVML's 50 ms resolution only).
+  - FP16 with FP32 accumulate measures above the spec (174.0 vs 165.2). The spec is computed at the 2520 MHz boost clock (whitepaper footnote 1), but the median SM clock over the whole ceilings run was 2460 MHz, so "the card ran above boost" is not supported by this data; clocks were not sampled per phase. Unexplained for now. (Corrected: a first reading attributed it to a higher clock.)
   - The TensorRT FP16 conv tactics are FP16-accumulate kernels (`..._f16f16_f16f16_f16` in tactic names), so the FP16 roofline should use the FP16-accumulate ceiling.
   - Average TensorRT layer time (~4 µs, W2-1) is ~5x the 0.77 µs GPU-side floor for a trivial kernel, so per-layer overhead alone does not explain the layer times.
   - RTX 3090 ceilings not measured: the GPU was in use by another user.
