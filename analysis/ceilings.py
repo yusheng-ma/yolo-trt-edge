@@ -3,6 +3,8 @@
 
     dram_copy_bandwidth   : device-to-device copy of a large buffer (read + write bytes)
     dram_read_bandwidth   : sum-reduction of a large buffer (read bytes)
+    l2_copy_bandwidth     : copy of buffers small enough that source + destination stay in L2
+                            (sizes limited to < half the L2 size reported by the device)
     fp32_tflops           : FP32 GEMM, TF32 disabled (CUDA cores)
     fp16_tensor_fp32acc_tflops / fp16_tensor_fp16acc_tflops : FP16 GEMM on tensor cores
     int8_tensor_tops      : INT8 GEMM (torch._int_mm, int32 accumulate)
@@ -95,6 +97,27 @@ def main() -> None:
             del a, b
         results["dram_copy_bandwidth"] = (best_copy[0], "GB/s", best_copy[1])
         results["dram_read_bandwidth"] = (best_read[0], "GB/s", best_read[1])
+
+        # L2-resident copy: src + dst together well under the L2 size, repeated many times per timing
+        # so the data stays in L2 after the first pass.
+        l2_bytes = torch.cuda.get_device_properties(0).L2_cache_size
+        best_l2 = (0.0, "")
+        for mib in (1, 2, 4, 8, 16):
+            if 2 * mib * 2**20 > l2_bytes // 2:
+                continue
+            a = torch.empty(mib * 2**20 // 4, dtype=torch.float32, device="cuda").uniform_()
+            b = torch.empty_like(a)
+            inner = 50
+
+            def copies():
+                for _ in range(inner):
+                    b.copy_(a)
+
+            copies()
+            ms = time_ms(copies, args.reps, stream)
+            best_l2 = max(best_l2, (2 * a.numel() * 4 * inner / ms / 1e6, f"{mib}MiB x{inner}"))
+            del a, b
+        results["l2_copy_bandwidth"] = (best_l2[0], "GB/s", f"{best_l2[1]} (L2 {l2_bytes // 2**20} MiB)")
         prog.update(1)
 
         # --- GEMMs ---
