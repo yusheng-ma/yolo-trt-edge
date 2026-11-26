@@ -28,7 +28,9 @@ def git_commit() -> str:
     try:
         sha = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], cwd=REPO, text=True).strip()
         # results/ is excluded: scripts append to it while running, which is not a code change.
-        dirty = subprocess.run(["git", "diff", "--quiet", "HEAD", "--", ".", ":!results"], cwd=REPO).returncode != 0
+        # Tracked changes or untracked files in code dirs (results/ excluded: scripts append to it).
+        dirty = bool(subprocess.check_output(["git", "status", "--porcelain", "--", ".", ":!results"],
+                                              cwd=REPO, text=True).strip())
         return sha + ("-dirty" if dirty else "")
     except Exception:
         return "unknown"

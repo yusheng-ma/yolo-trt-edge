@@ -62,7 +62,9 @@ def prod(xs) -> int:
 def git_commit() -> str:
     try:
         sha = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], cwd=REPO, text=True).strip()
-        dirty = subprocess.run(["git", "diff", "--quiet", "HEAD", "--", ".", ":!results"], cwd=REPO).returncode
+        # Tracked changes or untracked files in code dirs (results/ excluded: scripts append to it).
+        dirty = bool(subprocess.check_output(["git", "status", "--porcelain", "--", ".", ":!results"],
+                                              cwd=REPO, text=True).strip())
         return sha + ("-dirty" if dirty else "")
     except Exception:
         return "unknown"
