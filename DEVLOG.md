@@ -1,5 +1,24 @@
 # DEVLOG
 
+## 2026-11-26 — Main RTX 4090 table; INT8 calibration: minmax vs entropy
+- Done: `scripts/run_suite.sh` (build → eval → benchmark for every variant on one GPU, stops if the GPU becomes busy). Ran it on an idle RTX 4090 with the same ONNX file as on the 3090 (md5-checked).
+- Numbers (RTX 4090, driver 580.159.04, CUDA 12.9, TensorRT 10.16.1.11; batch 1, 640x640, network only, warmup 200, timed 1000; clocks not locked; results/coco_eval.csv, results/benchmark.csv, results/plots/bench_*_rtx4090.png; commit 2663296):
+  | Variant | mAP50-95 | median ms | p90 ms | img/s | GPU mem MB | SM clock median MHz | temp max C | power median W |
+  |---|---|---|---|---|---|---|---|---|
+  | PyTorch FP32 | 0.3930 (3090 run) | 1.721 | 1.789 | 587.9 | 614 | 2790 | 52 | 185.1 |
+  | PyTorch FP16 | — | 2.010 | 2.030 | 499.8 | 602 | 2805 | 49 | 133.6 |
+  | TensorRT FP32 | 0.3930 | 0.906 | 0.908 | 1106.8 | 482 | 2790 | 54 | 182.7 |
+  | TensorRT FP16 | 0.3930 | 0.547 | 0.549 | 1858.4 | 534 | 2805 | 51 | 83.0 |
+  | TensorRT INT8 entropy | 0.3275 | 0.459 | 0.460 | 2191.7 | 472 | 2805 | 50 | 79.2 |
+  | TensorRT INT8 minmax | 0.3790 | 0.456 | 0.491 | 2205.0 | 472 | 2595 | 50 | 78.1 |
+- Problems / surprises:
+  - Calibration method explains most of the INT8 loss: on the same GPU, entropy loses 6.55 points, minmax 1.40. Entropy (KL) clipping drops outliers that matter for this model. Entropy on 4090 (0.3275) matches the 3090 engine (0.3274).
+  - INT8 is only ~16% faster than FP16 (0.547 → 0.456 ms) for YOLO11n at batch 1 — the case Part C is about.
+  - INT8 minmax p90 (0.491 ms) is wider than its median; the SM clock dipped to 2595 MHz during that run (min over NVML samples). Clocks cannot be locked.
+  - PyTorch eager FP16 again slower than FP32 at batch 1 (same as on the 3090).
+  - Node clocks differ by ~9 minutes (wall clock only; timings use CUDA events). Job monitor fixed to use each node's own clock.
+- Next: INT8 with the detection head pinned to FP16 (`--fp16-layers '^/model\.23/'`), to see whether the remaining 1.4-point minmax loss sits in the head.
+
 ## 2026-11-25 — TensorRT FP32/FP16/INT8 engines, benchmark tool, first numbers (RTX 3090)
 - Done:
   - `build_engine.py` (FP32 / FP16 / INT8 PTQ with entropy or minmax calibration on 512 COCO *train2017* images, seed 0; TF32 off; detailed profiling verbosity kept for the inspector), `run_benchmark.py` (CUDA events; aborts if any other process is on the GPU; NVML sampling of clocks/temp/power), TensorRT backend in `eval_coco.py`, `tools/jobmon.py` (terminal GPU/job monitor with progress + ETA).
