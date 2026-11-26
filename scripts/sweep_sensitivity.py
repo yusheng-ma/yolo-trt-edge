@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Per-group INT8 sensitivity sweep: one group INT8, everything else FP16.
+"""Per-group INT8 sensitivity sweep.
+
+Modes:
+    one-int8 : one group INT8, everything else FP16            -> results/sensitivity/
+    one-fp16 : one group FP16, every other conv/matmul INT8     -> results/sensitivity_loo/
+               ("leave one group out" from all-INT8; the Part C inputs)
 
 For each group (YOLO block model.N; the detection head split into box branch, class
 branch and the rest) build an engine with `build_engine.py --int8-layers <group>`, then
@@ -28,7 +33,16 @@ from pathlib import Path
 import common as C
 
 PY = sys.executable
-OUT = C.REPO / "results/sensitivity"
+OUTS = {"one-int8": (C.REPO / "results/sensitivity", "sens"), "one-fp16": (C.REPO / "results/sensitivity_loo", "loo")}
+
+
+def has_math(regex: str, onnx_path: Path) -> bool:
+    """Does the group contain any Conv / MatMul node in the ONNX graph?"""
+    import onnx
+    import re
+
+    pat = re.compile(regex)
+    return any(n.op_type in ("Conv", "MatMul") and pat.search(n.name) for n in onnx.load(str(onnx_path)).graph.node)
 
 
 def groups() -> list[tuple[str, str]]:
@@ -64,6 +78,7 @@ def done_variants(path: Path) -> set[str]:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--mode", choices=list(OUTS), default="one-int8")
     ap.add_argument("--calib-cache", type=Path, required=True)
     ap.add_argument("--fp16-engine", type=Path, help="reference FP16 engine (default engines/yolo11n_640_fp16_<gpu>)")
     ap.add_argument("--subset", type=int, default=500)
@@ -77,17 +92,33 @@ def main() -> None:
 
     gtag = C.gpu_tag(torch.cuda.get_device_name(0))
     fp16 = args.fp16_engine or C.ENGINES / f"yolo11n_640_fp16_{gtag}.engine"
+    OUT, prefix = OUTS[args.mode]
     OUT.mkdir(parents=True, exist_ok=True)
+    onnx_path = C.MODELS / "yolo11n_640.onnx"
     eval_csv, bench_csv = OUT / "eval_subset.csv", OUT / "bench.csv"
     S = ["scripts/" + n for n in ("build_engine.py", "eval_coco.py", "run_benchmark.py")]
 
-    plan = [("ref all-FP16", None)] + groups() + [("ref all-INT8", ".")]
+    if args.mode == "one-int8":
+        plan = [("ref all-FP16", None)] + groups() + [("ref all-INT8", ".")]
+        drift_engine, drift_name = fp16, f"{prefix}_ref_fp16_repeat"
+    else:
+        # group regexes start with '^'; "everything except the group" = negative lookahead
+        plan = [("ref all-INT8", ".")] + [(g, "^(?!" + r[1:] + ")") for g, r in groups()] + [("ref all-FP16", None)]
+        drift_engine, drift_name = None, f"{prefix}_ref_int8_repeat"  # set after the all-INT8 build
     meta_rows = []
     prog = C.Progress("sensitivity sweep", total=len(plan))
     done_e, done_b = done_variants(eval_csv), done_variants(bench_csv)
     for k, (gname, regex) in enumerate(plan):
         slug = gname.split(" ")[0].replace("model.", "m") + ("" if " " not in gname else "_" + gname.split(" ")[1])
-        variant = f"sens_{slug}"
+        variant = f"{prefix}_{slug}"
+        group_regex = dict(groups()).get(gname)
+        if group_regex and not has_math(group_regex, onnx_path):
+            meta_rows.append({"group": gname, "variant": variant, "regex": regex, "int8_layers_forced": 0,
+                              "fp16_layers_pinned": "", "precision_constraints": "skipped: no conv/matmul",
+                              "conv_kernels_int8_out": 0, "build_seconds": "", "build_commit": C.git_commit()})
+            print(f"[{k + 1}/{len(plan)}] {gname:<28s} skipped (no conv/matmul)", flush=True)
+            prog.update(k + 1)
+            continue
         if regex is None:
             engine = fp16
         else:
@@ -118,14 +149,16 @@ def main() -> None:
             require_idle()
             run([PY, S[1], "--backend", "trt", "--model", str(engine), "--limit", str(args.subset),
                  "--csv", str(eval_csv), "--variant", variant, "--precision", "mixed", "--note", args.note])
+        if drift_engine is None and gname == "ref all-INT8":
+            drift_engine = engine
         if variant not in done_b:
             out = run([PY, S[2], "--backend", "trt", "--model", str(engine), "--variant", variant, "--no-plot",
                        "--csv", str(bench_csv), "--note", args.note])
             print(f"[{k + 1}/{len(plan)}] {gname:<28s} " + " ".join(l.split()[-1] for l in out.splitlines()
                                                                      if "median_ms" in l), flush=True)
-        if regex is not None and (k % args.ref_every == 0 or k == len(plan) - 1):
-            run([PY, S[2], "--backend", "trt", "--model", str(fp16), "--variant", "sens_ref_fp16_repeat",
-                 "--no-plot", "--csv", str(bench_csv), "--note", f"{args.note}; FP16 drift check after {gname}"])
+        if not gname.startswith("ref") and (k % args.ref_every == 0 or k == len(plan) - 2):
+            run([PY, S[2], "--backend", "trt", "--model", str(drift_engine), "--variant", drift_name,
+                 "--no-plot", "--csv", str(bench_csv), "--note", f"{args.note}; reference drift check after {gname}"])
         prog.update(k + 1)
     prog.close()
     print("sweep done")
