@@ -1,5 +1,21 @@
 # DEVLOG
 
+## 2026-12-10 — Reading the two sweeps; plan while the GPUs are busy
+- Done: no new runs. Combined the two per-group sweeps (results/sensitivity/sensitivity.csv, commit f7eded6; results/sensitivity_loo/sensitivity.csv, commit ac72092) with a simple model per group: one-INT8 Δ ≈ e − g, one-FP16 Δ ≈ e + g (e = boundary cost of an island, g = the group's own INT8 gain).
+- Numbers (derived by arithmetic from the CSVs above, not a new measurement):
+  - Boundary cost of one island e = (Δ1 + Δ2)/2: 6.8 to 17.0 µs per group (head box / cls highest, 17.0).
+  - Per-group INT8 gain g = (Δ2 − Δ1)/2: −6.3 to +5.3 µs, sum −7.9 µs, vs. −79 µs measured for all-INT8.
+- Problems / surprises:
+  - The all-INT8 gain cannot be split into per-group gains: it only appears when the whole graph is INT8 (SiLU fusion, fewer reformats, different tactics). Latency cost of a mixed-precision config is a graph-level property (number and place of FP16/INT8 boundaries), not a sum over groups.
+  - Batch-1 INT8 gives 1.17x over FP16 (0.547 → 0.456 ms, results/benchmark.csv, commit 2663296) vs. ~2x math throughput. Measured causes so far: SM under-fill (< 1 wave in most convs), ~20% GPU idle between kernels, reformats (~1/4 of layer time).
+  - All three 4090/3090 nodes busy (no idle GPU), so nothing was run.
+- Next (when a 4090 is idle):
+  - A: re-evaluate the 20 leave-one-FP16 engines on full val2017 (5000) — subset recovery noise is the same size as the signal.
+  - Build and measure {model.10} and {model.10, model.23 rest} in FP16 on an all-INT8 base (full mAP + run_benchmark).
+  - Then greedy measured selection (each step built and measured), with the additive ILP and a boundary-aware ILP as comparisons.
+  - Batch sweep (1/4/16/32), FP16 vs INT8: INT8 speedup vs batch, to show when the math-throughput gain appears; data point for the perf model.
+  - W3 levers matched to the measured waste: CUDA Graph (idle gaps), multi-stream (SM under-fill without batching), fused preprocessing.
+
 ## 2026-11-26 — W2-4b: leave-one-group-in-FP16 sweep (from all-INT8)
 - Done: `sweep_sensitivity.py --mode one-fp16`: every conv/matmul INT8 except one group, which is pinned to FP16 (same build rule as the all-INT8 reference). Plot: `plot_sensitivity.py --mode one-fp16`. jobmon now shows any scripts/ or analysis/ job with its children.
 - Numbers (RTX 4090; results/sensitivity_loo/*; commit ac72092; subset = first 500 val images):
