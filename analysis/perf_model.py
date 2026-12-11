@@ -147,8 +147,8 @@ def plot(rows: list[dict], path: Path, hw: dict) -> None:
     plt.rcParams.update({"font.size": 8.5, "axes.edgecolor": GRID, "text.color": INK, "axes.labelcolor": INK2,
                          "xtick.color": INK2, "ytick.color": INK2})
     gpu = hw["gpu"]
-    fig = plt.figure(figsize=(11.5, 6.6), facecolor=SURFACE)
-    gs = fig.add_gridspec(2, 2, height_ratios=[4.3, 2.0], hspace=0.35)
+    fig = plt.figure(figsize=(12.5, 6.9), facecolor=SURFACE)
+    gs = fig.add_gridspec(2, 2, height_ratios=[4.3, 2.2], hspace=0.35)
     axes = [fig.add_subplot(gs[0, 0])]
     axes.append(fig.add_subplot(gs[0, 1], sharey=axes[0]))
     axes[1].tick_params(labelleft=False)
@@ -184,20 +184,33 @@ def plot(rows: list[dict], path: Path, hw: dict) -> None:
     fx = fig.add_subplot(gs[1, :])
     fx.axis("off")
     c_us, a_us = hw["c_kernel"] * 1e6, hw["alpha"] * 1e6
-    lines = [
-        (r"latency $= \sum_i t_i$  over fused layers $i$;  $F_i$ FLOPs, $A_i$ activation bytes, $W_i$ weight bytes, "
-         r"$k_i$ kernels, $n_i$ thread blocks;  batch $B$ scales $F_i, A_i, n_i$", None),
-        (r"M0   $t_i = \max\left(F_i / P_{dtype},\ (A_i + W_i) / BW_{DRAM}\right)$", 0),
-        (r"M1   same, with $BW_{L2}$ when $A_i + W_i \leq$ L2 size", 1),
-        (r"M2   $t_i \leftarrow t_i / u_i$,   $u_i = n_i / (\lceil n_i / N_{SM} \rceil \, N_{SM})$   (SM fill)", 2),
-        (rf"M3   $t_i \leftarrow t_i + c\,k_i$,   $c$ = {c_us:.2f} µs (empty kernel, CUDA graph)", 3),
-        (rf"M4   $t_i = \alpha\,k_i + t_i^{{M2}}$,   $\alpha$ = {a_us:.2f} µs (tiny real FP16 GEMM kernel, CUDA graph)", 4),
+    # left: the full model (M4) written out; right: what each earlier model changes
+    fx.text(0.0, 0.97, "Full model (M4), per fused layer $i$:", transform=fx.transAxes, fontsize=9.5, color=INK2,
+            va="top")
+    fx.text(0.0, 0.70, r"$t_i \;=\; \alpha\,k_i \;+\; \frac{1}{u_i}\,"
+            r"\max\left(\frac{F_i}{P_{dtype}},\ \frac{A_i + W_i}{BW_i}\right)$",
+            transform=fx.transAxes, fontsize=15, color=INK, va="center")
+    fx.text(0.0, 0.42, "fixed cost per kernel   +   (the slower of compute and memory), stretched when the SMs "
+            "are not full", transform=fx.transAxes, fontsize=8, color=INK2, va="center")
+    fx.text(0.0, 0.24, r"$BW_i = BW_{L2}$ if $A_i + W_i \leq$ L2 size, else $BW_{DRAM}$;     "
+            r"$u_i = n_i \,/\, (\lceil n_i / N_{SM} \rceil \, N_{SM})$;     latency $= \sum_i t_i$",
+            transform=fx.transAxes, fontsize=9, color=INK, va="center")
+    fx.text(0.0, 0.06, r"$F_i$ FLOPs, $A_i$ activation bytes, $W_i$ weight bytes, $k_i$ kernels, $n_i$ thread "
+            r"blocks of layer $i$ (batch $B$ scales $F_i, A_i, n_i$)", transform=fx.transAxes, fontsize=8,
+            color=INK2, va="center")
+    steps = [
+        ("M0", r"only the max term, with $BW_{DRAM}$  (classic roofline)", 0),
+        ("M1", r"$BW_{DRAM} \to BW_i$  (L2 when the layer fits)", 1),
+        ("M2", r"divide by $u_i$  (SM fill / wave quantization)", 2),
+        ("M3", rf"add $c\,k_i$,  $c$ = {c_us:.2f} µs  (empty kernel)", 3),
+        ("M4", rf"$c \to \alpha$ = {a_us:.2f} µs  (tiny real GEMM kernel)", 4),
     ]
-    for j, (txt, ci) in enumerate(lines):
-        y = 0.95 - j * 0.17
-        if ci is not None:
-            fx.add_patch(plt.Rectangle((0.0, y - 0.07), 0.012, 0.11, color=COLORS[ci], transform=fx.transAxes))
-        fx.text(0.02 if ci is not None else 0.0, y, txt, transform=fx.transAxes, fontsize=9, color=INK, va="center")
+    fx.text(0.64, 0.97, "How the models build up (each changes the previous one):", transform=fx.transAxes,
+            fontsize=9, color=INK2, va="top")
+    for j, (name, txt, ci) in enumerate(steps):
+        y = 0.76 - j * 0.17
+        fx.add_patch(plt.Rectangle((0.64, y - 0.06), 0.01, 0.12, color=COLORS[ci], transform=fx.transAxes))
+        fx.text(0.655, y, f"{name}  " + txt, transform=fx.transAxes, fontsize=8.5, color=INK, va="center")
     fig.subplots_adjust(left=0.06, right=0.99, top=0.9, bottom=0.05, wspace=0.05)
     fig.savefig(path, dpi=150, facecolor=SURFACE)
 
