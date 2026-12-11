@@ -8,7 +8,7 @@ tensor upload -> network (plain launches) -> torch / torchvision decode + NMS on
 Stages run back to back (latency view, no overlap). Post-processing at conf 0.001 (eval) and 0.25
 (deployment); end-to-end totals use 0.25.
 
-Writes results/e2e/stages.csv (mean / median / p90 per stage), results/e2e/e2e.png;
+Writes results/e2e/stages.csv (mean / median / p90 per stage), results/e2e/e2e_<precision>.png;
 per-image CSVs to $EDGE_YOLO_DATA/bench/.
 
 Example:
@@ -152,9 +152,11 @@ def plot(cpp: dict, py: dict, gpu: str, prec: str, n: int) -> None:
             if v > 60:
                 ax.text(left + v / 2, yi, f"{v:.0f}", ha="center", va="center", fontsize=7.5, color="white")
             left += v
-        ax.text(left + 15, yi, f"{left:,.0f} µs (sum of means)", va="center", fontsize=8.5, color=INK)
+        dec = float(np.mean(d["decode_us"]))
+        ax.text(left + 15, yi, f"{left:,.0f} µs;  {left - dec:,.0f} µs without JPEG decode", va="center",
+                fontsize=8.5, color=INK)
     ax.set_yticks([0, 1], names, fontsize=8.5)
-    ax.set_xlim(0, max(sum(float(np.mean(d.get(k + "_us", [0]))) for k, _, _ in stages) for d in (py, cpp)) * 1.3)
+    ax.set_xlim(0, max(sum(float(np.mean(d.get(k + "_us", [0]))) for k, _, _ in stages) for d in (py, cpp)) * 1.45)
     ax.grid(axis="x", color=GRID, lw=0.7)
     ax.set_axisbelow(True)
     for s_ in ("top", "right", "left"):
@@ -165,7 +167,9 @@ def plot(cpp: dict, py: dict, gpu: str, prec: str, n: int) -> None:
     ax.set_title(f"End-to-end per image, YOLO11n {prec.upper()} batch 1, {gpu.replace('NVIDIA GeForce ', '')}, "
                  f"{n} val2017 images", loc="left", fontsize=10, color=INK)
     fig.tight_layout()
-    fig.savefig(C.REPO / "results/e2e/e2e.png", dpi=150, facecolor=SURFACE)
+    fig.text(0.01, 0.02, "A camera pipeline gets raw frames from the ISP, so JPEG decode is a dataset cost. "
+             "Sums of per-stage means. Source: results/e2e/stages.csv", fontsize=7, color=INK2)
+    fig.savefig(C.REPO / f"results/e2e/e2e_{prec}.png", dpi=150, facecolor=SURFACE)
 
 
 if __name__ == "__main__":
