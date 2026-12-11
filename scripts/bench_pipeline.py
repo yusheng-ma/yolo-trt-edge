@@ -113,13 +113,14 @@ def plot(path, gpu: str) -> None:
     for s_ in ("top", "right"):
         ax.spines[s_].set_visible(False)
     ax.tick_params(length=0)
-    ax.legend(frameon=False, fontsize=7.5, loc="upper right", ncol=2)
+    ax.set_ylim(0, max(float(r["fps"]) for r in rows) * 1.3)
+    ax.legend(frameon=False, fontsize=7.5, loc="upper left", ncol=4)
     ax.set_title(f"C++ pipeline throughput ({gpu.replace('NVIDIA GeForce ', '')}): post-processing placement "
                  "and CPU/GPU overlap", loc="left", fontsize=10, color=INK)
-    fig.text(0.01, 0.01, "Upload + fused letterbox + network (CUDA graph) on the GPU; NMS (conf 0.25) on the CPU. "
-             "CPU scan: download the full head output. GPU filter: download only candidates. "
-             "Source: results/pipeline/pipeline_post.csv", fontsize=7, color=INK2)
-    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    fig.text(0.01, 0.01, "Upload + fused letterbox + network (CUDA graph) on the GPU; NMS (conf 0.25) on the CPU.\n"
+             "CPU scan: download the full 2.8 MB head output. GPU filter: threshold on the GPU, download only "
+             "candidates. Source: results/pipeline/pipeline_post.csv", fontsize=7, color=INK2)
+    fig.tight_layout(rect=(0, 0.07, 1, 1))
     fig.savefig(path.parent / "pipeline_post.png", dpi=150, facecolor=SURFACE)
 
 
