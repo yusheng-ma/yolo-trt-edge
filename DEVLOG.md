@@ -1,5 +1,24 @@
 # DEVLOG
 
+## 2026-12-11 — W3-4 (part 2): end-to-end per-image breakdown, C++ vs. Python
+- Done: `cpp/tools/bench_e2e` times each stage of the C++ pipeline back to back per image (stb decode → uint8 upload → fused letterbox → network from a CUDA graph → raw output download → CPU decode + NMS at conf 0.001 and 0.25); `scripts/bench_e2e.py` times the same stages of the Python eval path (cv2.imread → OpenCV letterbox, 1 thread → float upload → network with plain launches → torch/torchvision decode + NMS on the GPU) and records the GPU state.
+- Numbers (RTX 4090, batch 1, 500 val2017 images after 20 warmup; mean µs per image; results/e2e/stages.csv, e2e_fp16.png, e2e_int8_minmax.png; commit 5554bd9):
+  | Stage | C++ FP16 | Python FP16 | C++ INT8 | Python INT8 |
+  |---|---|---|---|---|
+  | JPEG decode (CPU) | 2074 | 1474 | 2074 | 1475 |
+  | preprocess | 9 | 750 | 10 | 751 |
+  | upload | 52 | 400 | 53 | 409 |
+  | network | 453 | 648 | 371 | 551 |
+  | output download | 113 | (in post) | 114 | (in post) |
+  | decode + NMS, conf 0.25 | 297 | 381 | 308 | 380 |
+  | **total without JPEG decode** | **925** | **2179** | **855** | **2090** |
+  | total with decode | 2999 | 3653 | 2930 | 3565 |
+  - Without JPEG decode (a camera gets raw frames from the ISP), the C++ pipeline is 2.36x (FP16) / 2.44x (INT8) faster than the Python path. With decode only 1.22x: stb_image decodes 1.4x slower than OpenCV's libjpeg-turbo and decode is 69% of the C++ total.
+  - NMS: conf 0.001 (eval) 635 / 703 µs mean, ~170 detections per image; conf 0.25 (deployment) 297 / 308 µs, 5.4 detections. At 0.25 the time is the CPU scan over 8400 × 80 scores, not NMS itself; with the 113 µs output download, post-processing is 44% of the C++ time without decode — on the critical path.
+- Problems / surprises:
+  - Network time inside the pipeline (453 µs FP16) is higher than graph-only back to back (423.9 µs, results/graph/bench.csv): the GPU idles ~2 ms per image during decode; clock ramp-up is a candidate, not measured.
+- Next: per the scope, take post-processing off the critical path by overlapping it with the next frame's inference (and a cheaper score scan); then the RTX 3090 prediction and what-if studies.
+
 ## 2026-12-11 — W3-4 (part 1): CUDA graph in the C++ runtime; the model's prediction checked
 - Done: `cpp/tools/bench_infer` times network-only latency (input already on the GPU, same scope as run_benchmark) with plain `enqueueV3` launches and with the enqueue captured once into a CUDA graph (176 graph nodes at FP16 batch 1 = the 176 kernels in the nsys trace). `scripts/bench_graph.py` records the GPU state. `perf_model.py` now compares with the CUDA-graph measurement, which matches its assumption (per-kernel floor measured inside a graph); the error vs. plain launches stays as a column.
 - Numbers (RTX 4090; results/graph/bench.csv, commit 16ffca6; 200 warmup / 1000 iters per mode, clocks not locked):
