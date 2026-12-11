@@ -1,5 +1,21 @@
 # DEVLOG
 
+## 2026-12-11 — W3-4 (part 1): CUDA graph in the C++ runtime; the model's prediction checked
+- Done: `cpp/tools/bench_infer` times network-only latency (input already on the GPU, same scope as run_benchmark) with plain `enqueueV3` launches and with the enqueue captured once into a CUDA graph (176 graph nodes at FP16 batch 1 = the 176 kernels in the nsys trace). `scripts/bench_graph.py` records the GPU state. `perf_model.py` now compares with the CUDA-graph measurement, which matches its assumption (per-kernel floor measured inside a graph); the error vs. plain launches stays as a column.
+- Numbers (RTX 4090; results/graph/bench.csv, commit 16ffca6; 200 warmup / 1000 iters per mode, clocks not locked):
+  | | FP16 stream | FP16 graph | INT8 stream | INT8 graph |
+  |---|---|---|---|---|
+  | batch 1 | 547.1 | **423.9** | 458.8 | **346.1** |
+  | batch 4 | 844.8 | 711.7 | 670.7 | 546.8 |
+  | batch 16 | 2228.1 | 2087.7 | 1556.8 | 1423.1 |
+  | batch 32 | 4661.3 | 4508.7 | 3046.4 | 2900.0 |
+  - CUDA graph saves 113–153 µs at every batch size (−23% / −25% at batch 1): a fixed per-inference launch cost, ~0.7–0.9 µs per kernel × 176 kernels.
+  - Plain-stream C++ latency matches the Python run_benchmark (FP16 batch 1: 547.1 vs. 548.8 µs, results/batch/bench.csv).
+  - Model M4 vs. graph measurement (results/perf_model/predictions.csv, commit a0130d6): batch 1 −12.0% FP16 / −13.0% INT8 (was −32% / −34% vs. plain launches); batch 4–32 −19% to −37%.
+- Problems / surprises:
+  - The launch gaps explain most of the batch-1 error; the remaining under-prediction grows with batch, where the work term dominates: candidates are conv tactics below GEMM peak on these shapes, and the L2 rule (not measured yet).
+- Next: W3-4 part 2: end-to-end pre / infer / post breakdown in the C++ runtime, NMS time at conf 0.001 and 0.25; then the RTX 3090 prediction.
+
 ## 2026-12-11 — W3-6 (part 1): analytical latency model, built term by term
 - Done: `analysis/perf_model.py`: per fused layer, analytical FLOPs / activation bytes / weight bytes (roofline.py), kernels per layer and thread blocks from the nsys trace (batch-1 engine structure; batch B scales FLOPs, activations and blocks by B). Models add one term each: M0 roofline (DRAM), M1 + L2 when the layer's working set fits, M2 + wave quantization (SM fill), M3 + empty-kernel launch floor, M4 Hockney form (alpha per kernel + work). `analysis/ceilings.py` now also measures the latency floor of a tiny real kernel (64^3 FP16 GEMM chained in a CUDA graph). All hardware parameters from microbenchmarks; nothing fitted to YOLO latency.
 - Numbers (RTX 4090; results/perf_model/predictions.csv, perf_model.png, commit ce261b7; ceilings results/ceilings.csv run 228d782; measured latency results/batch/bench.csv, e5646e8):
