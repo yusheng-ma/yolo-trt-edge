@@ -49,6 +49,14 @@ def main() -> None:
     lo, hi = (min(refs) - l0) * 1000, (max(refs) - l0) * 1000
     m0 = float(E[M["base"]]["mAP50_95"])
     n_img = E[M["base"]]["n_images"]
+    # full val2017 re-eval (scripts/eval_full.sh), if present: plot that instead of the subset
+    F, f0 = {}, None
+    if (D / "eval_full.csv").exists():
+        for r in csv.DictReader((D / "eval_full.csv").open()):
+            v = r["variant"].removeprefix("trt_yolo11n_640_").removeprefix("int8_minmax_").rsplit("_", 1)[0]
+            F[v] = r
+        F[f"{D.name.replace('sensitivity_loo', 'loo').replace('sensitivity', 'sens')}_ref_all-FP16"] = F.get("fp16")
+        f0 = float(F[M["base"]]["mAP50_95"]) if M["base"] in F else None
 
     rows = []
     for g in G:
@@ -57,6 +65,9 @@ def main() -> None:
             continue
         rows.append({"group": g["group"], "variant": v, "int8_layers_forced": g["int8_layers_forced"],
                      "mAP50_95_subset": E[v]["mAP50_95"], "d_mAP_points": f"{100 * (float(E[v]['mAP50_95']) - m0):.2f}",
+                     **({"mAP50_95_full": F[v]["mAP50_95"],
+                         "d_mAP_full_points": f"{100 * (float(F[v]['mAP50_95']) - f0):.2f}",
+                         "full_eval_commit": F[v]["commit"]} if f0 is not None else {}),
                      "median_ms": f"{lat[v][0]:.4f}", "d_latency_us": f"{1000 * (lat[v][0] - l0):.1f}",
                      "inside_noise_band": lo <= 1000 * (lat[v][0] - l0) <= hi,
                      "eval_commit": E[v]["commit"], "bench_commit": next(r["commit"] for r in B if r["variant"] == v)})
@@ -86,13 +97,15 @@ def main() -> None:
         ax.axvline(0, color=INK2, lw=0.8)
         for side in ("top", "right"):
             ax.spines[side].set_visible(False)
-    dm = [float(r["d_mAP_points"]) for r in rows]
+    full = f0 is not None
+    dm = [float(r["d_mAP_full_points" if full else "d_mAP_points"]) for r in rows]
     a1.barh(y, dm, color=COST, height=0.62, edgecolor=SURFACE, linewidth=1)
     for yi, v in zip(y, dm):
         a1.text(v - 0.02 if v < 0 else v + 0.02, yi, f"{v:+.2f}", va="center", ha="right" if v < 0 else "left",
                 fontsize=7, color=INK)
     a1.set_yticks(y, labels, fontsize=7.5)
-    a1.set_xlabel(f"mAP50-95 change (points) vs. {M['base_name']}, first {n_img} val images")
+    a1.set_xlabel(f"mAP50-95 change (points) vs. {M['base_name']}, "
+                  + ("all 5000 val2017 images" if full else f"first {n_img} val images"))
     a1.set_title(M["cost_t"], loc="left", fontsize=9.5, color=INK)
     a1.set_xlim(min(0, min(dm)) * 1.25 - 0.1, max(0.15, max(dm) * 1.3) + 0.1)
 
@@ -110,7 +123,8 @@ def main() -> None:
     a2.set_xlim(-span * 1.3, span * 1.3)
     fig.suptitle(f"Per-group INT8 sensitivity on RTX 4090: {M['what']}, minmax calibration",
                  x=0.01, ha="left", fontsize=10.5, color=INK)
-    fig.text(0.01, 0.005, "Subset mAP is for ranking only (final numbers use all 5000 images). Latency: run_benchmark "
+    fig.text(0.01, 0.005, ("" if full else "Subset mAP is for ranking only (final numbers use all 5000 images). ")
+             + "Latency: run_benchmark "
              f"median, batch 1. Source: {M['dir']}/sensitivity.csv", fontsize=7, color=INK2)
     fig.tight_layout(rect=(0, 0.02, 1, 0.97))
     fig.savefig(D / "sensitivity.png", dpi=130, facecolor=SURFACE)

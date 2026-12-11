@@ -20,7 +20,7 @@ for stem in "$@"; do
   if [ "$n" != 0 ]; then echo "GPU $CUDA_VISIBLE_DEVICES busy before $stem -> stopping"; exit 3; fi
   t0=$(date +%s)
   python scripts/eval_coco.py --backend trt --model "$EDGE_YOLO_ENGINES/$stem.engine" \
-    --precision int8 --csv "$OUT" --note "$NOTE"
+    --precision "$([[ $stem == *_fp16_* ]] && echo fp16 || echo int8)" --csv "$OUT" --note "$NOTE"
   echo "[$i/$#] $stem done in $(( $(date +%s) - t0 ))s"
 done
 echo "== eval_full done"
