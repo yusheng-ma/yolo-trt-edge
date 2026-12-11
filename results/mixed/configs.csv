@@ -1,0 +1,5 @@
+variant,fp16_groups,regex,int8_layers_forced,fp16_layers_pinned,precision_constraints,conv_kernels_int8_out,build_commit
+mix_m23_rest,m23_rest,^(?!(?:/model\.23/(?!cv2\.|cv3\.))),82,28,obey (7 depthwise convs unconstrained),79,407c742
+mix_m23_rest+m10,m23_rest m10,^(?!(?:/model\.23/(?!cv2\.|cv3\.)|/model\.10/)),80,60,obey,74,407c742
+mix_m23_rest+m10+m09,m23_rest m10 m09,^(?!(?:/model\.23/(?!cv2\.|cv3\.)|/model\.10/|/model\.9/)),78,70,obey,72,407c742
+mix_m23_rest+m10+m09+m04,m23_rest m10 m09 m04,^(?!(?:/model\.23/(?!cv2\.|cv3\.)|/model\.10/|/model\.9/|/model\.4/)),74,86,obey,68,407c742

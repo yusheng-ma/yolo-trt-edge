@@ -1,5 +1,23 @@
 # DEVLOG
 
+## 2026-12-11 — Full-val re-eval of the leave-one-FP16 sweep; first measured mixed configs
+- Done: `scripts/eval_full.sh` re-evaluated the 20 leave-one-FP16 engines + all-INT8 and FP16 references on all 5000 val2017 images; `plot_sensitivity.py` now plots full-val recovery when `eval_full.csv` exists. `scripts/measure_mixed.py` builds configs with chosen groups FP16 (all else INT8), full mAP + run_benchmark, all-INT8 latency re-measured at start/end. Measured four greedy-order prefixes on Aggron (RTX 4090, idle).
+- Numbers (RTX 4090; full val2017):
+  - References (results/sensitivity_loo/eval_full.csv, commits 99d179d / 407c742): all-INT8 0.3727, FP16 0.3930 → −2.03 points.
+  - Full-val recovery per group (results/sensitivity_loo/sensitivity.csv, commit 407c742): model.23 rest +0.48, model.10 +0.23, model.4 +0.15, model.9 +0.13, model.23 box +0.11; the other 15 groups −0.07..+0.08 (subset had −0.36..+0.23). Sum of singles +1.11.
+  - Mixed configs (results/mixed/eval.csv, bench.csv, configs.csv, commit 407c742; all-INT8 ref 468.0 / 467.9 µs at start / end), measured vs. sum of single-group values:
+    | FP16 groups | mAP | Δ mAP meas / pred | Δ latency µs meas / pred |
+    |---|---|---|---|
+    | 23 rest | 0.3775 | +0.48 / +0.48 | +6.2 / +6.5 |
+    | + 10 | 0.3792 | +0.65 / +0.71 | +10.3 / +8.0 |
+    | + 9 | 0.3810 | +0.83 / +0.84 | +10.3 / +10.5 |
+    | + 4 | 0.3807 | +0.80 / +0.99 | +19.2 / +21.1 |
+- Problems / surprises:
+  - Subset recovery was mostly noise: model.10 drops from +0.71 (subset) to +0.23; the large negative "recoveries" vanish.
+  - For these few groups (mostly non-adjacent, from the all-INT8 end) recovery and latency are close to additive, except model.4 (predicted +0.15, measured −0.03).
+  - Best so far {23 rest, 10, 9}: −1.20 points vs. FP16 at +10.3 µs over all-INT8 — the < 1 point target is not met. Remaining positive singles add only ~0.3 and are expensive (box +19.9 µs, cls +22.0 µs).
+- Next: decide between more groups (23 box, 13, 16) vs. better INT8 for the costly layers (calibration method / more calibration images / per-group percentile) before the ILP comparison.
+
 ## 2026-12-10 — Reading the two sweeps; plan while the GPUs are busy
 - Done: no new runs. Combined the two per-group sweeps (results/sensitivity/sensitivity.csv, commit f7eded6; results/sensitivity_loo/sensitivity.csv, commit ac72092) with a simple model per group: one-INT8 Δ ≈ e − g, one-FP16 Δ ≈ e + g (e = boundary cost of an island, g = the group's own INT8 gain).
 - Numbers (derived by arithmetic from the CSVs above, not a new measurement):

@@ -1,22 +1,22 @@
-group,variant,int8_layers_forced,mAP50_95_subset,d_mAP_points,median_ms,d_latency_us,inside_noise_band,eval_commit,bench_commit
-model.00,loo_m00,82,0.4036,-0.14,0.4820,14.5,False,ac72092,ac72092
-model.01,loo_m01,82,0.4032,-0.18,0.4751,7.6,False,ac72092,ac72092
-model.02,loo_m02,79,0.4014,-0.36,0.4769,9.4,False,ac72092,ac72092
-model.03,loo_m03,82,0.4048,-0.02,0.4741,6.6,False,ac72092,ac72092
-model.04,loo_m04,79,0.4090,0.40,0.4781,10.6,False,ac72092,ac72092
-model.05,loo_m05,82,0.4073,0.23,0.4772,9.7,False,ac72092,ac72092
-model.06,loo_m06,74,0.4046,-0.04,0.4772,9.7,False,ac72092,ac72092
-model.07,loo_m07,82,0.4042,-0.08,0.4762,8.7,False,ac72092,ac72092
-model.08,loo_m08,74,0.4026,-0.24,0.4831,15.6,False,ac72092,ac72092
-model.09,loo_m09,81,0.4055,0.05,0.4700,2.5,True,ac72092,ac72092
-model.10,loo_m10,81,0.4121,0.71,0.4690,1.5,True,ac72092,ac72092
-model.13,loo_m13,79,0.4047,-0.03,0.4792,11.7,False,ac72092,ac72092
-model.16,loo_m16,79,0.4039,-0.11,0.4790,11.5,False,ac72092,ac72092
-model.17,loo_m17,82,0.4037,-0.13,0.4717,4.2,False,ac72092,ac72092
-model.19,loo_m19,79,0.4034,-0.16,0.4800,12.5,False,ac72092,ac72092
-model.20,loo_m20,82,0.4046,-0.04,0.4774,9.9,False,ac72092,ac72092
-model.22,loo_m22,74,0.4046,-0.04,0.4803,12.8,False,ac72092,ac72092
-model.23 box (cv2),loo_m23_box,74,0.4057,0.07,0.4874,19.9,False,ac72092,ac72092
-model.23 cls (cv3),loo_m23_cls,74,0.4069,0.19,0.4895,22.0,False,ac72092,ac72092
-"model.23 rest (dfl, decode)",loo_m23_rest,82,0.4096,0.46,0.4740,6.5,False,ac72092,ac72092
-ref all-FP16,loo_ref_all-FP16,0,0.4280,2.30,0.5445,77.0,False,ac72092,ac72092
+group,variant,int8_layers_forced,mAP50_95_subset,d_mAP_points,mAP50_95_full,d_mAP_full_points,full_eval_commit,median_ms,d_latency_us,inside_noise_band,eval_commit,bench_commit
+model.00,loo_m00,82,0.4036,-0.14,0.3723,-0.04,99d179d,0.4820,14.5,False,ac72092,ac72092
+model.01,loo_m01,82,0.4032,-0.18,0.3726,-0.01,99d179d,0.4751,7.6,False,ac72092,ac72092
+model.02,loo_m02,79,0.4014,-0.36,0.3727,0.00,99d179d,0.4769,9.4,False,ac72092,ac72092
+model.03,loo_m03,82,0.4048,-0.02,0.3724,-0.03,99d179d,0.4741,6.6,False,ac72092,ac72092
+model.04,loo_m04,79,0.4090,0.40,0.3742,0.15,99d179d,0.4781,10.6,False,ac72092,ac72092
+model.05,loo_m05,82,0.4073,0.23,0.3726,-0.01,99d179d,0.4772,9.7,False,ac72092,ac72092
+model.06,loo_m06,74,0.4046,-0.04,0.3730,0.03,99d179d,0.4772,9.7,False,ac72092,ac72092
+model.07,loo_m07,82,0.4042,-0.08,0.3720,-0.07,99d179d,0.4762,8.7,False,ac72092,ac72092
+model.08,loo_m08,74,0.4026,-0.24,0.3727,0.00,99d179d,0.4831,15.6,False,ac72092,ac72092
+model.09,loo_m09,81,0.4055,0.05,0.3740,0.13,99d179d,0.4700,2.5,True,ac72092,ac72092
+model.10,loo_m10,81,0.4121,0.71,0.3750,0.23,99d179d,0.4690,1.5,True,ac72092,ac72092
+model.13,loo_m13,79,0.4047,-0.03,0.3735,0.08,99d179d,0.4792,11.7,False,ac72092,ac72092
+model.16,loo_m16,79,0.4039,-0.11,0.3732,0.05,99d179d,0.4790,11.5,False,ac72092,ac72092
+model.17,loo_m17,82,0.4037,-0.13,0.3727,0.00,99d179d,0.4717,4.2,False,ac72092,ac72092
+model.19,loo_m19,79,0.4034,-0.16,0.3726,-0.01,99d179d,0.4800,12.5,False,ac72092,ac72092
+model.20,loo_m20,82,0.4046,-0.04,0.3725,-0.02,99d179d,0.4774,9.9,False,ac72092,ac72092
+model.22,loo_m22,74,0.4046,-0.04,0.3729,0.02,99d179d,0.4803,12.8,False,ac72092,ac72092
+model.23 box (cv2),loo_m23_box,74,0.4057,0.07,0.3738,0.11,99d179d,0.4874,19.9,False,ac72092,ac72092
+model.23 cls (cv3),loo_m23_cls,74,0.4069,0.19,0.3729,0.02,99d179d,0.4895,22.0,False,ac72092,ac72092
+"model.23 rest (dfl, decode)",loo_m23_rest,82,0.4096,0.46,0.3775,0.48,99d179d,0.4740,6.5,False,ac72092,ac72092
+ref all-FP16,loo_ref_all-FP16,0,0.4280,2.30,0.3930,2.03,407c742,0.5445,77.0,False,ac72092,ac72092
