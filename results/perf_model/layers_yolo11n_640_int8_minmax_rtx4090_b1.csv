@@ -1,0 +1,162 @@
+name,type,kernels,ctas,sm_fill,in_l2,t_math_us,M0_us,M1_us,M2_us,M3_us,M4_us
+"Reformatting CopyNode for Input Tensor 0 to /model.0/conv/Conv + PWN(PWN(/model.0/act/Sigmoid), PWN(/model.0/act/Mul))",Reformat,1,4800,0.987,True,0.000,6.434,1.616,1.637,2.407,3.217
+"/model.0/conv/Conv + PWN(PWN(/model.0/act/Sigmoid), PWN(/model.0/act/Mul))",CaskConvolution,1,80,0.625,True,0.142,3.003,0.754,1.207,1.977,2.787
+"/model.1/conv/Conv + PWN(PWN(/model.1/act/Sigmoid), PWN(/model.1/act/Mul))",CaskConvolution,1,100,0.781,True,0.377,2.578,0.648,0.829,1.599,2.409
+"/model.2/cv1/conv/Conv + PWN(PWN(/model.2/cv1/act/Sigmoid), PWN(/model.2/cv1/act/Mul))",CaskConvolution,1,100,0.781,True,0.084,1.717,0.431,0.552,1.322,2.132
+/model.2/Split_1,Reformat,1,400,0.781,True,0.000,0.858,0.215,0.276,1.046,1.856
+"/model.2/m.0/cv1/conv/Conv + PWN(PWN(/model.2/m.0/cv1/act/Sigmoid), PWN(/model.2/m.0/cv1/act/Mul))",CaskConvolution,1,100,0.781,True,0.094,0.645,0.162,0.207,0.977,1.787
+"/model.2/m.0/cv2/conv/Conv + PWN(PWN(PWN(/model.2/m.0/cv2/act/Sigmoid), PWN(/model.2/m.0/cv2/act/Mul)), PWN(/model.2/m.0/Add))",CaskJitConv,1,100,0.781,True,0.094,1.073,0.270,0.345,1.115,1.925
+/model.2/Split_output_0 copy,Reformat,1,800,0.893,True,0.000,0.858,0.215,0.241,1.011,1.821
+/model.2/Split_output_1 copy,Reformat,1,800,0.893,True,0.000,0.858,0.215,0.241,1.011,1.821
+/model.2/m.0/Add_output_0 copy,Reformat,1,800,0.893,True,0.000,0.858,0.215,0.241,1.011,1.821
+"Reformatting CopyNode for Input Tensor 0 to /model.2/cv2/conv/Conv + PWN(PWN(/model.2/cv2/act/Sigmoid), PWN(/model.2/cv2/act/Mul))",Reformat,1,3200,1.000,True,0.000,2.573,0.646,0.646,1.416,2.226
+"/model.2/cv2/conv/Conv + PWN(PWN(/model.2/cv2/act/Sigmoid), PWN(/model.2/cv2/act/Mul))",CaskConvolution,1,100,0.781,True,0.252,3.006,0.755,0.966,1.736,2.546
+"/model.3/conv/Conv + PWN(PWN(/model.3/act/Sigmoid), PWN(/model.3/act/Mul))",CaskConvolution,1,100,0.781,True,0.755,2.183,0.755,0.966,1.736,2.546
+"/model.4/cv1/conv/Conv + PWN(PWN(/model.4/cv1/act/Sigmoid), PWN(/model.4/cv1/act/Mul))",CaskConvolution,1,100,0.781,True,0.084,0.862,0.217,0.277,1.047,1.857
+/model.4/Split_4,Reformat,1,400,0.781,True,0.000,0.429,0.108,0.138,0.908,1.718
+"/model.4/m.0/cv1/conv/Conv + PWN(PWN(/model.4/m.0/cv1/act/Sigmoid), PWN(/model.4/m.0/cv1/act/Mul))",CaskConvolution,1,100,0.781,True,0.094,0.327,0.094,0.121,0.891,1.701
+"/model.4/m.0/cv2/conv/Conv + PWN(PWN(PWN(/model.4/m.0/cv2/act/Sigmoid), PWN(/model.4/m.0/cv2/act/Mul)), PWN(/model.4/m.0/Add))",CaskJitConv,1,200,0.781,True,0.094,0.541,0.136,0.174,0.944,1.754
+/model.4/Split_output_0 copy,Reformat,1,400,0.781,True,0.000,0.429,0.108,0.138,0.908,1.718
+/model.4/Split_output_1 copy,Reformat,1,400,0.781,True,0.000,0.429,0.108,0.138,0.908,1.718
+/model.4/m.0/Add_output_0 copy,Reformat,1,400,0.781,True,0.000,0.429,0.108,0.138,0.908,1.718
+"/model.4/cv2/conv/Conv + PWN(PWN(/model.4/cv2/act/Sigmoid), PWN(/model.4/cv2/act/Mul))",CaskConvolution,1,200,0.781,True,0.252,1.514,0.380,0.487,1.257,2.067
+"/model.5/conv/Conv + PWN(PWN(/model.5/act/Sigmoid), PWN(/model.5/act/Mul))",CaskConvolution,1,100,0.781,True,0.755,1.227,0.755,0.966,1.736,2.546
+"/model.6/cv1/conv/Conv + PWN(PWN(/model.6/cv1/act/Sigmoid), PWN(/model.6/cv1/act/Mul))",CaskConvolution,1,50,0.391,True,0.084,0.446,0.112,0.287,1.057,1.867
+"/model.6/m.0/cv1/conv/Conv + PWN(PWN(/model.6/m.0/cv1/act/Sigmoid), PWN(/model.6/m.0/cv1/act/Mul))",CaskConvolution,1,50,0.391,True,0.010,0.163,0.041,0.105,0.875,1.685
+"/model.6/m.0/m/m.0/cv1/conv/Conv + PWN(PWN(/model.6/m.0/m/m.0/cv1/act/Sigmoid), PWN(/model.6/m.0/m/m.0/cv1/act/Mul))",CaskConvolution,1,50,0.391,True,0.047,0.117,0.047,0.121,0.891,1.701
+/model.6/m.0/m/m.0/cv2/conv/Conv,CaskConvolution,1,50,0.391,True,0.047,0.117,0.047,0.121,0.891,1.701
+"PWN(PWN(PWN(/model.6/m.0/m/m.0/cv2/act/Sigmoid), PWN(/model.6/m.0/m/m.0/cv2/act/Mul)), PWN(/model.6/m.0/m/m.0/Add))",PointWiseV2,1,100,0.781,True,0.000,0.161,0.040,0.052,0.822,1.632
+"/model.6/m.0/m/m.1/cv1/conv/Conv + PWN(PWN(/model.6/m.0/m/m.1/cv1/act/Sigmoid), PWN(/model.6/m.0/m/m.1/cv1/act/Mul))",CaskConvolution,1,50,0.391,True,0.047,0.117,0.047,0.121,0.891,1.701
+/model.6/m.0/m/m.1/cv2/conv/Conv,CaskConvolution,1,50,0.391,True,0.047,0.117,0.047,0.121,0.891,1.701
+"PWN(PWN(PWN(/model.6/m.0/m/m.1/cv2/act/Sigmoid), PWN(/model.6/m.0/m/m.1/cv2/act/Mul)), PWN(/model.6/m.0/m/m.1/Add))",PointWiseV2,1,100,0.781,True,0.000,0.161,0.040,0.052,0.822,1.632
+"/model.6/m.0/cv2/conv/Conv + PWN(PWN(/model.6/m.0/cv2/act/Sigmoid), PWN(/model.6/m.0/cv2/act/Mul))",CaskConvolution,1,50,0.391,True,0.010,0.163,0.041,0.105,0.875,1.685
+"/model.6/m.0/cv3/conv/Conv + PWN(PWN(/model.6/m.0/cv3/act/Sigmoid), PWN(/model.6/m.0/cv3/act/Mul))",CaskConvolution,1,50,0.391,True,0.021,0.219,0.055,0.141,0.911,1.721
+/model.6/Split_output_0 copy,Reformat,1,200,0.781,True,0.000,0.214,0.054,0.069,0.839,1.649
+/model.6/Split_output_1 copy,Reformat,1,200,0.781,True,0.000,0.214,0.054,0.069,0.839,1.649
+"/model.6/cv2/conv/Conv + PWN(PWN(/model.6/cv2/act/Sigmoid), PWN(/model.6/cv2/act/Mul))",CaskConvolution,1,50,0.391,True,0.126,0.562,0.141,0.361,1.131,1.941
+"/model.7/conv/Conv + PWN(PWN(/model.7/act/Sigmoid), PWN(/model.7/act/Mul))",CaskConvolution,1,104,0.812,True,0.377,0.631,0.377,0.465,1.235,2.045
+"/model.8/cv1/conv/Conv + PWN(PWN(/model.8/cv1/act/Sigmoid), PWN(/model.8/cv1/act/Mul))",CaskConvolution,1,104,0.812,True,0.084,0.283,0.084,0.103,0.873,1.683
+"/model.8/m.0/cv1/conv/Conv + PWN(PWN(/model.8/m.0/cv1/act/Sigmoid), PWN(/model.8/m.0/cv1/act/Mul))",CaskConvolution,1,26,0.203,True,0.010,0.089,0.022,0.110,0.880,1.690
+"/model.8/m.0/m/m.0/cv1/conv/Conv + PWN(PWN(/model.8/m.0/m/m.0/cv1/act/Sigmoid), PWN(/model.8/m.0/m/m.0/cv1/act/Mul))",CaskConvolution,1,26,0.203,True,0.047,0.092,0.047,0.232,1.002,1.812
+/model.8/m.0/m/m.0/cv2/conv/Conv,CaskConvolution,1,26,0.203,True,0.047,0.092,0.047,0.232,1.002,1.812
+"PWN(PWN(PWN(/model.8/m.0/m/m.0/cv2/act/Sigmoid), PWN(/model.8/m.0/m/m.0/cv2/act/Mul)), PWN(/model.8/m.0/m/m.0/Add))",PointWiseV2,1,50,0.391,True,0.000,0.080,0.020,0.052,0.822,1.632
+"/model.8/m.0/m/m.1/cv1/conv/Conv + PWN(PWN(/model.8/m.0/m/m.1/cv1/act/Sigmoid), PWN(/model.8/m.0/m/m.1/cv1/act/Mul))",CaskConvolution,1,26,0.203,True,0.047,0.092,0.047,0.232,1.002,1.812
+/model.8/m.0/m/m.1/cv2/conv/Conv,CaskConvolution,1,26,0.203,True,0.047,0.092,0.047,0.232,1.002,1.812
+"PWN(PWN(PWN(/model.8/m.0/m/m.1/cv2/act/Sigmoid), PWN(/model.8/m.0/m/m.1/cv2/act/Mul)), PWN(/model.8/m.0/m/m.1/Add))",PointWiseV2,1,50,0.391,True,0.000,0.080,0.020,0.052,0.822,1.632
+"/model.8/m.0/cv2/conv/Conv + PWN(PWN(/model.8/m.0/cv2/act/Sigmoid), PWN(/model.8/m.0/cv2/act/Mul))",CaskConvolution,1,26,0.203,True,0.010,0.089,0.022,0.110,0.880,1.690
+"/model.8/m.0/cv3/conv/Conv + PWN(PWN(/model.8/m.0/cv3/act/Sigmoid), PWN(/model.8/m.0/cv3/act/Mul))",CaskConvolution,1,26,0.203,True,0.021,0.124,0.031,0.154,0.924,1.734
+/model.8/Split_output_0 copy,Reformat,1,100,0.781,True,0.000,0.107,0.027,0.034,0.804,1.614
+/model.8/Split_output_1 copy,Reformat,1,100,0.781,True,0.000,0.107,0.027,0.034,0.804,1.614
+"/model.8/cv2/conv/Conv + PWN(PWN(/model.8/cv2/act/Sigmoid), PWN(/model.8/cv2/act/Mul))",CaskConvolution,1,52,0.406,True,0.126,0.371,0.126,0.310,1.080,1.890
+"/model.9/cv1/conv/Conv + PWN(PWN(/model.9/cv1/act/Sigmoid), PWN(/model.9/cv1/act/Mul))",CaskConvolution,1,52,0.406,True,0.042,0.195,0.049,0.121,0.891,1.701
+/model.9/m/MaxPool,CaskPooling,1,100,0.781,True,0.000,0.107,0.027,0.034,0.804,1.614
+/model.9/m_1/MaxPool,CaskPooling,1,100,0.781,True,0.000,0.107,0.027,0.034,0.804,1.614
+/model.9/m_2/MaxPool,CaskPooling,1,100,0.781,True,0.000,0.107,0.027,0.034,0.804,1.614
+/model.9/cv1/act/Mul_output_0 copy,Reformat,1,100,0.781,True,0.000,0.107,0.027,0.034,0.804,1.614
+/model.9/m/MaxPool_output_0 copy,Reformat,1,100,0.781,True,0.000,0.107,0.027,0.034,0.804,1.614
+/model.9/m_1/MaxPool_output_0 copy,Reformat,1,100,0.781,True,0.000,0.107,0.027,0.034,0.804,1.614
+"/model.9/cv2/conv/Conv + PWN(PWN(/model.9/cv2/act/Sigmoid), PWN(/model.9/cv2/act/Mul))",CaskConvolution,1,104,0.812,True,0.168,0.459,0.168,0.206,0.976,1.786
+"/model.10/cv1/conv/Conv + PWN(PWN(/model.10/cv1/act/Sigmoid), PWN(/model.10/cv1/act/Mul))",CaskConvolution,1,104,0.812,True,0.084,0.283,0.084,0.103,0.873,1.683
+/model.10/Split_13,Reformat,1,100,0.781,True,0.000,0.107,0.027,0.034,0.804,1.614
+/model.10/m/m.0/attn/qkv/conv/Conv,CaskConvolution,1,56,0.438,True,0.042,0.517,0.130,0.297,1.067,1.877
+Reformatting CopyNode for Input Tensor 0 to /model.10/m/m.0/attn/Constant_1_output_0 + ONNXTRT_Broadcast + /model.10/m/m.0/attn/Mul,Reformat,1,100,0.781,True,0.000,0.161,0.040,0.052,0.822,1.632
+/model.10/m/m.0/attn/Constant_1_output_0 + ONNXTRT_Broadcast + /model.10/m/m.0/attn/Mul,Scale,1,50,0.391,True,0.000,0.107,0.027,0.069,0.839,1.649
+/model.10/m/m.0/attn/Split_16,Reformat,1,100,0.781,True,0.000,0.161,0.040,0.052,0.822,1.632
+/model.10/m/m.0/attn/MatMul,CaskGemmMatrixMultiply,1,98,0.766,True,0.006,0.777,0.195,0.255,1.025,1.835
+/model.10/m/m.0/attn/Softmax,CaskSoftMaxV2,1,800,0.893,True,0.001,1.340,0.337,0.377,1.147,1.957
+/model.10/m/m.0/attn/Split_18,Reformat,1,200,0.781,True,0.000,0.322,0.081,0.103,0.873,1.683
+/model.10/m/m.0/attn/MatMul_1,CaskGemmMatrixMultiply,1,52,0.406,True,0.142,0.885,0.222,0.547,1.317,2.127
+Reformatting CopyNode for Input Tensor 0 to /model.10/m/m.0/attn/pe/conv/Conv + /model.10/m/m.0/attn/Add,Reformat,1,200,0.781,True,0.000,0.322,0.081,0.103,0.873,1.683
+Reformatting CopyNode for Input Tensor 1 to /model.10/m/m.0/attn/pe/conv/Conv + /model.10/m/m.0/attn/Add,Reformat,1,200,0.781,True,0.000,0.322,0.081,0.103,0.873,1.683
+/model.10/m/m.0/attn/pe/conv/Conv + /model.10/m/m.0/attn/Add,CaskConvolution,1,50,0.391,True,0.016,0.648,0.163,0.417,1.187,1.997
+Reformatting CopyNode for Input Tensor 0 to /model.10/m/m.0/attn/proj/conv/Conv + /model.10/m/m.0/Add,Reformat,1,400,0.781,True,0.000,0.268,0.067,0.086,0.856,1.666
+/model.10/m/m.0/attn/proj/conv/Conv + /model.10/m/m.0/Add,CaskConvolution,1,52,0.406,True,0.021,0.178,0.045,0.110,0.880,1.690
+"/model.10/m/m.0/ffn/ffn.0/conv/Conv + PWN(PWN(/model.10/m/m.0/ffn/ffn.0/act/Sigmoid), PWN(/model.10/m/m.0/ffn/ffn.0/act/Mul))",CaskConvolution,1,104,0.812,True,0.042,0.195,0.049,0.060,0.830,1.640
+/model.10/m/m.0/ffn/ffn.1/conv/Conv + /model.10/m/m.0/Add_1,CaskConvolution,1,52,0.406,True,0.042,0.249,0.062,0.154,0.924,1.734
+/model.10/Split_output_0 copy,Reformat,1,100,0.781,True,0.000,0.107,0.027,0.034,0.804,1.614
+/model.10/m/m.0/Add_1_output_0 copy,Reformat,1,100,0.781,True,0.000,0.107,0.027,0.034,0.804,1.614
+"/model.10/cv2/conv/Conv + PWN(PWN(/model.10/cv2/act/Sigmoid), PWN(/model.10/cv2/act/Mul))",CaskConvolution,1,104,0.812,True,0.084,0.283,0.084,0.103,0.873,1.683
+/model.11/Resize,Resize,1,200,0.781,True,0.001,0.536,0.135,0.172,0.942,1.752
+/model.11/Resize_output_0 copy,Reformat,1,800,0.893,True,0.000,0.858,0.215,0.241,1.011,1.821
+"/model.13/cv1/conv/Conv + PWN(PWN(/model.13/cv1/act/Sigmoid), PWN(/model.13/cv1/act/Mul))",CaskConvolution,1,50,0.391,True,0.252,0.909,0.252,0.644,1.414,2.224
+"/model.13/m.0/cv1/conv/Conv + PWN(PWN(/model.13/m.0/cv1/act/Sigmoid), PWN(/model.13/m.0/cv1/act/Mul))",CaskConvolution,1,50,0.391,True,0.094,0.180,0.094,0.242,1.012,1.822
+/model.13/m.0/cv2/conv/Conv,CaskConvolution,1,100,0.781,True,0.094,0.180,0.094,0.121,0.891,1.701
+"PWN(PWN(PWN(/model.13/m.0/cv2/act/Sigmoid), PWN(/model.13/m.0/cv2/act/Mul)), PWN(/model.13/m.0/Add))",PointWiseV2,1,200,0.781,True,0.000,0.322,0.081,0.103,0.873,1.683
+/model.13/Split_output_0 copy,Reformat,1,200,0.781,True,0.000,0.214,0.054,0.069,0.839,1.649
+/model.13/Split_output_1 copy,Reformat,1,200,0.781,True,0.000,0.214,0.054,0.069,0.839,1.649
+"/model.13/cv2/conv/Conv + PWN(PWN(/model.13/cv2/act/Sigmoid), PWN(/model.13/cv2/act/Mul))",CaskConvolution,1,50,0.391,True,0.126,0.562,0.141,0.361,1.131,1.941
+/model.14/Resize,Resize,1,400,0.781,True,0.001,1.072,0.269,0.345,1.115,1.925
+/model.14/Resize_output_0 copy,Reformat,1,1600,0.962,True,0.000,1.716,0.431,0.448,1.218,2.028
+"/model.16/cv1/conv/Conv + PWN(PWN(/model.16/cv1/act/Sigmoid), PWN(/model.16/cv1/act/Mul))",CaskConvolution,1,100,0.781,True,0.336,2.162,0.543,0.695,1.465,2.275
+/model.16/Split_28,Reformat,1,400,0.781,True,0.000,0.429,0.108,0.138,0.908,1.718
+"/model.16/m.0/cv1/conv/Conv + PWN(PWN(/model.16/m.0/cv1/act/Sigmoid), PWN(/model.16/m.0/cv1/act/Mul))",CaskConvolution,1,100,0.781,True,0.094,0.327,0.094,0.121,0.891,1.701
+"/model.16/m.0/cv2/conv/Conv + PWN(PWN(PWN(/model.16/m.0/cv2/act/Sigmoid), PWN(/model.16/m.0/cv2/act/Mul)), PWN(/model.16/m.0/Add))",CaskJitConv,1,200,0.781,True,0.094,0.541,0.136,0.174,0.944,1.754
+/model.16/Split_output_0 copy,Reformat,1,400,0.781,True,0.000,0.429,0.108,0.138,0.908,1.718
+/model.16/Split_output_1 copy,Reformat,1,400,0.781,True,0.000,0.429,0.108,0.138,0.908,1.718
+/model.16/m.0/Add_output_0 copy,Reformat,1,400,0.781,True,0.000,0.429,0.108,0.138,0.908,1.718
+"/model.16/cv2/conv/Conv + PWN(PWN(/model.16/cv2/act/Sigmoid), PWN(/model.16/cv2/act/Mul))",CaskConvolution,1,100,0.781,True,0.126,1.079,0.271,0.347,1.117,1.927
+"/model.17/conv/Conv + PWN(PWN(/model.17/act/Sigmoid), PWN(/model.17/act/Mul))",CaskConvolution,1,100,0.781,True,0.189,0.575,0.189,0.242,1.012,1.822
+/model.13/cv2/act/Mul_output_0 copy,Reformat,1,400,0.781,True,0.000,0.429,0.108,0.138,0.908,1.718
+"/model.19/cv1/conv/Conv + PWN(PWN(/model.19/cv1/act/Sigmoid), PWN(/model.19/cv1/act/Mul))",CaskConvolution,1,50,0.391,True,0.126,0.562,0.141,0.361,1.131,1.941
+"/model.19/m.0/cv1/conv/Conv + PWN(PWN(/model.19/m.0/cv1/act/Sigmoid), PWN(/model.19/m.0/cv1/act/Mul))",CaskConvolution,1,50,0.391,True,0.094,0.180,0.094,0.242,1.012,1.822
+/model.19/m.0/cv2/conv/Conv,CaskConvolution,1,100,0.781,True,0.094,0.180,0.094,0.121,0.891,1.701
+"PWN(PWN(PWN(/model.19/m.0/cv2/act/Sigmoid), PWN(/model.19/m.0/cv2/act/Mul)), PWN(/model.19/m.0/Add))",PointWiseV2,1,200,0.781,True,0.000,0.322,0.081,0.103,0.873,1.683
+/model.19/Split_output_0 copy,Reformat,1,200,0.781,True,0.000,0.214,0.054,0.069,0.839,1.649
+/model.19/Split_output_1 copy,Reformat,1,200,0.781,True,0.000,0.214,0.054,0.069,0.839,1.649
+"/model.19/cv2/conv/Conv + PWN(PWN(/model.19/cv2/act/Sigmoid), PWN(/model.19/cv2/act/Mul))",CaskConvolution,1,50,0.391,True,0.126,0.562,0.141,0.361,1.131,1.941
+"/model.20/conv/Conv + PWN(PWN(/model.20/act/Sigmoid), PWN(/model.20/act/Mul))",CaskConvolution,1,52,0.406,True,0.189,0.422,0.189,0.465,1.235,2.045
+/model.10/cv2/act/Mul_output_0 copy,Reformat,1,200,0.781,True,0.000,0.214,0.054,0.069,0.839,1.649
+"/model.22/cv1/conv/Conv + PWN(PWN(/model.22/cv1/act/Sigmoid), PWN(/model.22/cv1/act/Mul))",CaskConvolution,1,52,0.406,True,0.126,0.371,0.126,0.310,1.080,1.890
+"/model.22/m.0/cv1/conv/Conv + PWN(PWN(/model.22/m.0/cv1/act/Sigmoid), PWN(/model.22/m.0/cv1/act/Mul))",CaskConvolution,1,26,0.203,True,0.010,0.089,0.022,0.110,0.880,1.690
+"/model.22/m.0/m/m.0/cv1/conv/Conv + PWN(PWN(/model.22/m.0/m/m.0/cv1/act/Sigmoid), PWN(/model.22/m.0/m/m.0/cv1/act/Mul))",CaskConvolution,1,26,0.203,True,0.047,0.092,0.047,0.232,1.002,1.812
+/model.22/m.0/m/m.0/cv2/conv/Conv,CaskConvolution,1,26,0.203,True,0.047,0.092,0.047,0.232,1.002,1.812
+"PWN(PWN(PWN(/model.22/m.0/m/m.0/cv2/act/Sigmoid), PWN(/model.22/m.0/m/m.0/cv2/act/Mul)), PWN(/model.22/m.0/m/m.0/Add))",PointWiseV2,1,50,0.391,True,0.000,0.080,0.020,0.052,0.822,1.632
+"/model.22/m.0/m/m.1/cv1/conv/Conv + PWN(PWN(/model.22/m.0/m/m.1/cv1/act/Sigmoid), PWN(/model.22/m.0/m/m.1/cv1/act/Mul))",CaskConvolution,1,26,0.203,True,0.047,0.092,0.047,0.232,1.002,1.812
+/model.22/m.0/m/m.1/cv2/conv/Conv,CaskConvolution,1,26,0.203,True,0.047,0.092,0.047,0.232,1.002,1.812
+"PWN(PWN(PWN(/model.22/m.0/m/m.1/cv2/act/Sigmoid), PWN(/model.22/m.0/m/m.1/cv2/act/Mul)), PWN(/model.22/m.0/m/m.1/Add))",PointWiseV2,1,50,0.391,True,0.000,0.080,0.020,0.052,0.822,1.632
+"/model.22/m.0/cv2/conv/Conv + PWN(PWN(/model.22/m.0/cv2/act/Sigmoid), PWN(/model.22/m.0/cv2/act/Mul))",CaskConvolution,1,26,0.203,True,0.010,0.089,0.022,0.110,0.880,1.690
+"/model.22/m.0/cv3/conv/Conv + PWN(PWN(/model.22/m.0/cv3/act/Sigmoid), PWN(/model.22/m.0/cv3/act/Mul))",CaskConvolution,1,26,0.203,True,0.021,0.124,0.031,0.154,0.924,1.734
+/model.22/Split_output_0 copy,Reformat,1,100,0.781,True,0.000,0.107,0.027,0.034,0.804,1.614
+/model.22/Split_output_1 copy,Reformat,1,100,0.781,True,0.000,0.107,0.027,0.034,0.804,1.614
+"/model.22/cv2/conv/Conv + PWN(PWN(/model.22/cv2/act/Sigmoid), PWN(/model.22/cv2/act/Mul))",CaskConvolution,1,52,0.406,True,0.126,0.371,0.126,0.310,1.080,1.890
+"/model.23/cv2.2/cv2.2.0/conv/Conv + PWN(PWN(/model.23/cv2.2/cv2.2.0/act/Sigmoid), PWN(/model.23/cv2.2/cv2.2.0/act/Mul))",CaskConvolution,1,26,0.203,True,0.189,0.288,0.189,0.929,1.699,2.509
+"/model.23/cv2.2/cv2.2.1/conv/Conv + PWN(PWN(/model.23/cv2.2/cv2.2.1/act/Sigmoid), PWN(/model.23/cv2.2/cv2.2.1/act/Mul))",CaskConvolution,1,26,0.203,True,0.047,0.092,0.047,0.232,1.002,1.812
+/model.23/cv2.2/cv2.2.2/Conv,CaskConvolution,1,14,0.109,True,0.005,0.138,0.035,0.318,1.088,1.898
+/model.23/Reshape_2_copy_output,Reformat,1,100,0.781,True,0.000,0.214,0.054,0.069,0.839,1.649
+"/model.23/cv3.2/cv3.2.0/cv3.2.0.0/conv/Conv + PWN(PWN(/model.23/cv3.2/cv3.2.0/cv3.2.0.0/act/Sigmoid), PWN(/model.23/cv3.2/cv3.2.0/cv3.2.0.0/act/Mul))",CaskConvolution,1,25,0.195,True,0.003,0.217,0.054,0.279,1.049,1.859
+"/model.23/cv3.2/cv3.2.0/cv3.2.0.1/conv/Conv + PWN(PWN(/model.23/cv3.2/cv3.2.0/cv3.2.0.1/act/Sigmoid), PWN(/model.23/cv3.2/cv3.2.0/cv3.2.0.1/act/Mul))",CaskConvolution,1,39,0.305,True,0.026,0.162,0.041,0.134,0.904,1.714
+"/model.23/cv3.2/cv3.2.1/cv3.2.1.0/conv/Conv + PWN(PWN(/model.23/cv3.2/cv3.2.1/cv3.2.1.0/act/Sigmoid), PWN(/model.23/cv3.2/cv3.2.1/cv3.2.1.0/act/Mul))",CaskConvolution,1,10,0.078,True,0.001,0.068,0.017,0.218,0.988,1.798
+"/model.23/cv3.2/cv3.2.1/cv3.2.1.1/conv/Conv + PWN(PWN(/model.23/cv3.2/cv3.2.1/cv3.2.1.1/act/Sigmoid), PWN(/model.23/cv3.2/cv3.2.1/cv3.2.1.1/act/Mul))",CaskConvolution,1,39,0.305,True,0.008,0.074,0.019,0.061,0.831,1.641
+/model.23/cv3.2/cv3.2.2/Conv,CaskConvolution,1,21,0.164,True,0.008,0.174,0.044,0.267,1.037,1.847
+/model.23/Reshape_5_copy_output,Reformat,1,125,0.977,True,0.000,0.268,0.067,0.069,0.839,1.649
+"/model.23/cv2.1/cv2.1.0/conv/Conv + PWN(PWN(/model.23/cv2.1/cv2.1.0/act/Sigmoid), PWN(/model.23/cv2.1/cv2.1.0/act/Mul))",CaskConvolution,1,100,0.781,True,0.377,0.399,0.377,0.483,1.253,2.063
+"/model.23/cv2.1/cv2.1.1/conv/Conv + PWN(PWN(/model.23/cv2.1/cv2.1.1/act/Sigmoid), PWN(/model.23/cv2.1/cv2.1.1/act/Mul))",CaskConvolution,1,100,0.781,True,0.189,0.253,0.189,0.242,1.012,1.822
+/model.23/cv2.1/cv2.1.2/Conv,CaskConvolution,1,50,0.391,True,0.021,0.540,0.136,0.347,1.117,1.927
+/model.23/Reshape_1_copy_output,Reformat,1,400,0.781,True,0.000,0.858,0.215,0.276,1.046,1.856
+"/model.23/cv3.1/cv3.1.0/cv3.1.0.0/conv/Conv + PWN(PWN(/model.23/cv3.1/cv3.1.0/cv3.1.0.0/act/Sigmoid), PWN(/model.23/cv3.1/cv3.1.0/cv3.1.0.0/act/Mul))",CaskConvolution,1,50,0.391,True,0.006,0.430,0.108,0.277,1.047,1.857
+"/model.23/cv3.1/cv3.1.0/cv3.1.0.1/conv/Conv + PWN(PWN(/model.23/cv3.1/cv3.1.0/cv3.1.0.1/act/Sigmoid), PWN(/model.23/cv3.1/cv3.1.0/cv3.1.0.1/act/Mul))",CaskConvolution,1,50,0.391,True,0.052,0.359,0.090,0.231,1.001,1.811
+"/model.23/cv3.1/cv3.1.1/cv3.1.1.0/conv/Conv + PWN(PWN(/model.23/cv3.1/cv3.1.1/cv3.1.1.0/act/Sigmoid), PWN(/model.23/cv3.1/cv3.1.1/cv3.1.1.0/act/Mul))",CaskConvolution,1,38,0.297,True,0.004,0.269,0.068,0.227,0.997,1.807
+"/model.23/cv3.1/cv3.1.1/cv3.1.1.1/conv/Conv + PWN(PWN(/model.23/cv3.1/cv3.1.1/cv3.1.1.1/act/Sigmoid), PWN(/model.23/cv3.1/cv3.1.1/cv3.1.1.1/act/Mul))",CaskConvolution,1,100,0.781,True,0.033,0.275,0.069,0.088,0.858,1.668
+/model.23/cv3.1/cv3.1.2/Conv,CaskConvolution,1,75,0.586,True,0.033,0.677,0.170,0.290,1.060,1.870
+/model.23/Reshape_4_copy_output,Reformat,1,500,0.977,True,0.000,1.072,0.269,0.276,1.046,1.856
+"/model.23/cv2.0/cv2.0.0/conv/Conv + PWN(PWN(/model.23/cv2.0/cv2.0.0/act/Sigmoid), PWN(/model.23/cv2.0/cv2.0.0/act/Mul))",CaskConvolution,1,100,0.781,True,0.755,0.896,0.755,0.966,1.736,2.546
+"/model.23/cv2.0/cv2.0.1/conv/Conv + PWN(PWN(/model.23/cv2.0/cv2.0.1/act/Sigmoid), PWN(/model.23/cv2.0/cv2.0.1/act/Mul))",CaskConvolution,1,100,0.781,True,0.755,0.896,0.755,0.966,1.736,2.546
+/model.23/cv2.0/cv2.0.2/Conv,CaskConvolution,1,100,0.781,True,0.084,2.149,0.540,0.691,1.461,2.271
+/model.23/Reshape_copy_output,Reformat,1,1600,0.962,True,0.000,3.431,0.862,0.896,1.666,2.476
+/model.23/dfl/Reshape + /model.23/dfl/Transpose,Shuffle,1,4200,0.994,True,0.000,4.504,1.131,1.138,1.908,2.718
+/model.23/dfl/Softmax,CaskSoftMaxV2,1,132,0.516,True,0.009,4.504,1.131,2.194,2.964,3.774
+/model.23/dfl/conv/Conv,CaskConvolution,1,263,0.685,True,0.018,2.393,0.601,0.877,1.647,2.457
+"/model.23/cv3.0/cv3.0.0/cv3.0.0.0/conv/Conv + PWN(PWN(/model.23/cv3.0/cv3.0.0/cv3.0.0.0/act/Sigmoid), PWN(/model.23/cv3.0/cv3.0.0/cv3.0.0.0/act/Mul))",CaskConvolution,1,100,0.781,True,0.012,0.858,0.216,0.276,1.046,1.856
+"/model.23/cv3.0/cv3.0.0/cv3.0.0.1/conv/Conv + PWN(PWN(/model.23/cv3.0/cv3.0.0/cv3.0.0.1/act/Sigmoid), PWN(/model.23/cv3.0/cv3.0.0/cv3.0.0.1/act/Mul))",CaskConvolution,1,200,0.781,True,0.105,0.970,0.244,0.312,1.082,1.892
+"/model.23/cv3.0/cv3.0.1/cv3.0.1.0/conv/Conv + PWN(PWN(/model.23/cv3.0/cv3.0.1/cv3.0.1.0/act/Sigmoid), PWN(/model.23/cv3.0/cv3.0.1/cv3.0.1.0/act/Mul))",CaskConvolution,1,150,0.586,True,0.015,1.073,0.270,0.460,1.230,2.040
+"/model.23/cv3.0/cv3.0.1/cv3.0.1.1/conv/Conv + PWN(PWN(/model.23/cv3.0/cv3.0.1/cv3.0.1.1/act/Sigmoid), PWN(/model.23/cv3.0/cv3.0.1/cv3.0.1.1/act/Mul))",CaskConvolution,1,100,0.781,True,0.131,1.079,0.271,0.347,1.117,1.927
+/model.23/cv3.0/cv3.0.2/Conv,CaskConvolution,1,150,0.586,True,0.131,2.687,0.675,1.152,1.922,2.732
+/model.23/Reshape_3_copy_output,Reformat,1,2000,0.977,True,0.000,4.289,1.077,1.103,1.873,2.683
+PWN(/model.23/Sigmoid),PointWiseV2,1,657,0.855,True,0.011,5.629,1.414,1.653,2.423,3.233
+PWN(/model.23/Add_1),PointWiseV2,1,33,0.258,True,0.000,0.211,0.053,0.206,0.976,1.786
+PWN(/model.23/Sub),PointWiseV2,1,132,0.516,True,0.000,0.211,0.053,0.103,0.873,1.683
+PWN(/model.23/Sub_1),PointWiseV2,1,132,0.516,True,0.000,0.211,0.053,0.103,0.873,1.683
+"PWN(PWN(/model.23/Add_2), PWN(/model.23/Constant_14_output_0 + ONNXTRT_Broadcast_107, PWN(/model.23/Div_1)))",PointWiseV2,1,132,0.516,True,0.000,0.211,0.053,0.103,0.873,1.683
+/model.23/Div_1_output_0 copy,Reformat,1,66,0.516,True,0.000,0.141,0.035,0.069,0.839,1.649
+PWN(/model.23/Mul_2),PointWiseV2,1,66,0.516,True,0.001,0.317,0.080,0.154,0.924,1.734
+/model.23/Mul_2_output_0 copy,Reformat,1,132,0.516,True,0.000,0.281,0.071,0.137,0.907,1.717

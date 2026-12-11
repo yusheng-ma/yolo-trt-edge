@@ -1,5 +1,16 @@
 # DEVLOG
 
+## 2026-12-11 — W3-6 (part 1): analytical latency model, built term by term
+- Done: `analysis/perf_model.py`: per fused layer, analytical FLOPs / activation bytes / weight bytes (roofline.py), kernels per layer and thread blocks from the nsys trace (batch-1 engine structure; batch B scales FLOPs, activations and blocks by B). Models add one term each: M0 roofline (DRAM), M1 + L2 when the layer's working set fits, M2 + wave quantization (SM fill), M3 + empty-kernel launch floor, M4 Hockney form (alpha per kernel + work). `analysis/ceilings.py` now also measures the latency floor of a tiny real kernel (64^3 FP16 GEMM chained in a CUDA graph). All hardware parameters from microbenchmarks; nothing fitted to YOLO latency.
+- Numbers (RTX 4090; results/perf_model/predictions.csv, perf_model.png, commit ce261b7; ceilings results/ceilings.csv run 228d782; measured latency results/batch/bench.csv, e5646e8):
+  - New ceilings: empty kernel 0.77 µs, tiny real GEMM 1.58 µs per kernel (tiny cuDNN conv 6.30 µs per op, several kernels per op, not used).
+  - M4 error: FP16 −32% (b1), −37% (b4), −27% (b16), −21% (b32); INT8 −34%, −41%, −42%, −26%. Classic roofline M0: −67% / −76% at batch 1.
+  - Batch 1: the per-kernel latency term is the largest single correction (FP16 M2 → M4: −83% → −32%).
+- Problems / surprises:
+  - Every model with the L2 rule under-predicts by 21–42%. Candidates, not measured yet: (1) the measurement is not in CUDA-graph mode, the model's alpha is — nsys showed 117 µs of inter-kernel gaps at FP16 batch 1 (results/nsys/summary.csv); (2) real conv tactics reach well below GEMM peak on small shapes; (3) L2 bandwidth for small kernels is latency-, not bandwidth-limited.
+  - M0 (DRAM only) is closest at batch 16/32 (+9..+27%) by accident: it over-charges memory and misses the fixed costs.
+- Next: test candidate (1) with CUDA-graph latency in the C++ runtime (W3-4) — a prediction the model makes before the measurement; then the RTX 3090 prediction.
+
 ## 2026-12-11 — W3-5: batch sweep, FP16 vs. INT8 (network only)
 - Done: `export_onnx.py --batch`, `run_benchmark.py` takes the batch from the engine (throughput in images/s), `build_engine.py` reuses the batch-1 minmax calibration cache for batch > 1 (scales are per tensor name; INT8 conv kernels 79–82 of 88 at batch 4–32 vs. 80 at batch 1). `scripts/sweep_batch.sh` (batch 1/4/16/32 × FP16/INT8 minmax), `analysis/plot_batch.py`.
 - Numbers (RTX 4090; results/batch/bench.csv, batch.csv, batch.png; commit e5646e8; 200 warmup / 1000 iters, clocks not locked):
