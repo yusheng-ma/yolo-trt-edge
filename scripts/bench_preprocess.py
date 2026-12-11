@@ -125,8 +125,8 @@ def plot(series: dict, gpu: str, n: int) -> None:
     ax.barh(y, med, color=[GPU_ if k.startswith("GPU") else CPU for k in names], height=0.55, zorder=2)
     ax.errorbar(med, y, xerr=[np.zeros(len(med)), np.array(p90) - np.array(med)], fmt="none", ecolor=INK2,
                 capsize=3, lw=1, zorder=3)
-    for yi, m in zip(y, med):
-        ax.text(m * 1.12, yi, f"{m:,.1f} µs", va="center", fontsize=8, color=INK)
+    for yi, m, q in zip(y, med, p90):
+        ax.text(q * 1.15, yi, f"{m:,.1f} µs", va="center", fontsize=8, color=INK)
     ax.set_xscale("log")
     ax.set_xlim(min(med) / 2, max(p90) * 4)
     ax.set_yticks(y, names, fontsize=8.5)
@@ -136,9 +136,11 @@ def plot(series: dict, gpu: str, n: int) -> None:
         ax.spines[s].set_visible(False)
     ax.tick_params(length=0)
     ax.set_xlabel("time per image (µs, log scale): bar = median, whisker = p90")
-    ax.set_title(f"Letterbox preprocessing to a 640×640 float tensor, {gpu}, {n} val2017 images "
-                 "(JPEG decode excluded)", loc="left", fontsize=9, color=INK)
-    fig.tight_layout()
+    ax.set_title(f"Letterbox preprocessing to a 640×640 float tensor ({gpu.replace('NVIDIA GeForce ', '')})",
+                 loc="left", fontsize=10, color=INK)
+    fig.text(0.01, 0.01, f"{n} val2017 images, JPEG decode excluded. Source: results/cpp/preprocess.csv",
+             fontsize=7, color=INK2)
+    fig.tight_layout(rect=(0, 0.04, 1, 1))
     fig.savefig(C.REPO / "results/cpp/preprocess.png", dpi=150, facecolor=SURFACE)
 
 
