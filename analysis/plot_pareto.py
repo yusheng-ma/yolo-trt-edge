@@ -18,7 +18,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 R = REPO / "results"
 INK, INK2, SURFACE, GRID = "#0b0b0b", "#52514e", "#fcfcfb", "#e4e3df"
-METHOD_COLORS = {"B sensitivity": "#2a78d6", "C cost": "#eb6834", "D ILP": "#1baf7a"}
+METHOD_COLORS = {"B sensitivity": "#257de0", "C cost": "#f47230", "D ILP": "#00b894"}  # validated, all-pairs
+MIX, TARGET = "#52514e", "#ec4647"
 
 
 def rel_latency(path: Path, ref_variant: str) -> dict[str, tuple[float, float]]:
@@ -79,49 +80,112 @@ def main() -> None:
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    plt.rcParams.update({"font.size": 8.5, "axes.edgecolor": INK2, "text.color": INK,
-                         "axes.labelcolor": INK2, "xtick.color": INK2, "ytick.color": INK2})
-    fig, ax = plt.subplots(figsize=(10, 6.2), facecolor=SURFACE)
-    ax.set_facecolor(SURFACE)
-    ax.grid(color=GRID, linewidth=0.7)
-    ax.set_axisbelow(True)
-    for side in ("top", "right"):
-        ax.spines[side].set_visible(False)
-    ax.axhline(m_fp16 - 0.01, color=INK2, lw=0.8, ls="--")
-    ax.text(ax.get_xlim()[0], m_fp16 - 0.01, "  FP16 − 1 point (target)", fontsize=7, color=INK2, va="bottom")
+    plt.rcParams.update({"font.size": 8.5, "axes.edgecolor": GRID, "text.color": INK, "axes.labelcolor": INK2,
+                         "xtick.color": INK2, "ytick.color": INK2, "font.family": "DejaVu Sans"})
+    fig, (ax, bx) = plt.subplots(1, 2, figsize=(13, 5.6), facecolor=SURFACE, gridspec_kw={"width_ratios": [1.45, 1]})
+    for a in (ax, bx):
+        a.set_facecolor(SURFACE)
+        a.grid(color=GRID, linewidth=0.7)
+        a.set_axisbelow(True)
+        for side in ("top", "right"):
+            a.spines[side].set_visible(False)
+        a.tick_params(length=0)
 
-    # measured configs (dedupe: one marker per variant, colored by the methods that chose it)
-    seen = {}
-    for r in rows:
-        seen.setdefault(r["variant"], []).append(r)
-    for v, rs in seen.items():
-        x, y = float(rs[0]["d_latency_us"]), float(rs[0]["mAP50_95"])
-        for k, r in enumerate(rs):
-            ax.scatter(x + 0.9 * k, y, s=46, color=METHOD_COLORS[r["method"]], edgecolor=SURFACE, linewidth=0.8,
-                       zorder=3)
-            # predicted (additive) position, hollow, linked to the measured one
-            px, py = float(r["pred_cost_us"]), float(r["pred_mAP50_95"])
-            ax.scatter(px, py, s=40, facecolor="none", edgecolor=METHOD_COLORS[r["method"]], linewidth=1, zorder=2)
-            ax.plot([px, x], [py, y], color=METHOD_COLORS[r["method"]], lw=0.6, alpha=0.6, zorder=1)
-        ax.annotate(" + ".join(g for g in v.removeprefix("mix_").split("+"))
-                    if len(v.split("+")) <= 5 else f"{len(v.split('+'))} groups", (x, y),
-                    xytext=(6, -3), textcoords="offset points", fontsize=6.5, color=INK2)
-    for name, y, x, _ in refs:
-        ax.scatter(x, y, s=60, marker="D", color=INK, zorder=4)
-        ax.annotate(name, (x, y), xytext=(6, 4), textcoords="offset points", fontsize=7.5, color=INK)
-    for m, col in METHOD_COLORS.items():
-        ax.scatter([], [], s=46, color=col, label=f"{m}: measured")
-    ax.scatter([], [], s=40, facecolor="none", edgecolor=INK2, label="additive prediction (hollow)")
-    ax.scatter([], [], s=60, marker="D", color=INK, label="reference engines")
+    # ---- left: every measured engine, zoomed to the INT8 region --------------------------------------------
+    XMAX, YMIN, YMAX = 45.0, 0.3705, 0.3860
+    short = lambda v: " · ".join(g.replace("m23_rest", "23rest").replace("m23_box", "23box").lstrip("m").lstrip("0")
+                                 for g in v.removeprefix("mix_").split("+"))
+    pts = [(float(r["d_latency_us"]), float(r["mAP50_95"]), short(v), "mix")
+           for v, r in {r["variant"]: r for r in rows}.items()]
+    pts += [(x, y, n, "ref") for n, y, x, _ in refs]
+    inside = [p for p in pts if p[0] <= XMAX]
+    outside = [p for p in pts if p[0] > XMAX]
+
+    front, best = [], -1.0  # Pareto front over all measured engines: faster and more accurate wins
+    for x, y, *_ in sorted(pts):
+        if y > best:
+            front.append((x, y))
+            best = y
+    fx = [p[0] for p in front if p[0] <= XMAX] + [XMAX]
+    fy = [p[1] for p in front if p[0] <= XMAX]
+    fy += [fy[-1]]
+    ax.step(fx, fy, where="post", color="#b9b7b1", lw=1.4, zorder=1, label="Pareto front (measured)")
+
+    target = m_fp16 - 0.01
+    ax.axhline(target, color=TARGET, lw=1.2, zorder=1)
+    ax.text(-14.5, target + 0.0002, f"target: FP16 − 1 point ({target:.3f})", fontsize=7.5, color=INK2, va="bottom")
+
+    for x, y, n, kind in inside:
+        if kind == "ref":
+            ax.scatter(x, y, s=58, marker="D", color=INK, edgecolor=SURFACE, linewidth=1.5, zorder=4)
+        else:
+            on = (x, y) in front
+            ax.scatter(x, y, s=60, color=MIX if on else SURFACE, edgecolor=MIX, linewidth=1.6, zorder=4)
+    # labels: try a few offsets, keep the first that does not collide with earlier labels or markers
+    fig.canvas.draw()
+    rend = fig.canvas.get_renderer()
+    boxes = [ax.transData.transform((x, y)) for x, y, *_ in inside]
+    boxes = [matplotlib.transforms.Bbox.from_bounds(px - 6, py - 6, 12, 12) for px, py in boxes]
+    cands = [(8, -4, "left"), (-8, -4, "right"), (8, 7, "left"), (8, -14, "left"), (-8, 7, "right"),
+             (-8, -14, "right"), (0, 10, "center"), (0, -17, "center")]
+    for x, y, n, kind in sorted(inside, key=lambda p: (p[3] != "ref", p[0])):
+        for dx, dy, ha in cands:
+            t = ax.annotate(n, (x, y), xytext=(dx, dy), textcoords="offset points", ha=ha, fontsize=7.5,
+                            color=INK if kind == "ref" else INK2, fontweight="bold" if kind == "ref" else "normal",
+                            bbox=dict(boxstyle="square,pad=0.1", fc=SURFACE, ec="none", alpha=0.9), zorder=5)
+            bb = t.get_window_extent(rend).expanded(1.04, 1.15)
+            if not any(bb.overlaps(b) for b in boxes):
+                boxes.append(bb)
+                break
+            t.remove()
+    for k, (x, y, n, kind) in enumerate(sorted(outside, key=lambda p: -p[1])):
+        lab = "FP16" if kind == "ref" else f"{len(n.split('·'))} groups FP16 (C, budget 1.0)"
+        ax.annotate(f"off chart →  {lab}: {y:.4f} at +{x:.0f} µs", (XMAX, 0.3772 - 0.0007 * k), ha="right",
+                    va="top", fontsize=7.5, color=INK2)
+    ax.set_xlim(-15, XMAX)
+    ax.set_ylim(YMIN, YMAX)
+    ax.set_xlabel("latency added vs. all-INT8 forced engine, same session (µs, batch 1, median)")
+    ax.set_ylabel("COCO val2017 mAP50-95 (5000 images)")
+    ax.set_title("All measured engines", loc="left", fontsize=10, color=INK, pad=10)
+    ax.scatter([], [], s=58, marker="D", color=INK, label="reference engine")
+    ax.scatter([], [], s=60, color=MIX, label="mixed config (FP16 groups listed), on front")
+    ax.scatter([], [], s=60, color=SURFACE, edgecolor=MIX, linewidth=1.6, label="mixed config, dominated")
     ax.legend(loc="lower right", fontsize=7.5, frameon=False)
-    ax.set_xlabel("latency vs. all-INT8 forced engine, same benchmark session (µs; batch 1, run_benchmark median)")
-    ax.set_ylabel("COCO val2017 mAP50-95 (all 5000 images)")
-    ax.set_title("Mixed precision on RTX 4090: which groups to keep in FP16 (everything else INT8)",
-                 loc="left", fontsize=10, color=INK)
-    fig.text(0.01, 0.005, "Sources: results/mixed/pareto.csv, results/modelopt/*.csv, results/coco_eval.csv",
+
+    # ---- right: what each method picks per budget --------------------------------------------------------
+    budgets = sorted({float(r["budget_drop_points"]) for r in rows}, reverse=True)
+    meths = list(METHOD_COLORS)
+    for bi, b in enumerate(budgets):
+        for mi, m in enumerate(meths):
+            r = next((r for r in rows if r["method"] == m and float(r["budget_drop_points"]) == b), None)
+            if r is None:
+                continue
+            y = bi + (mi - 1) * 0.22
+            x = float(r["d_latency_us"])
+            ok = r["within_budget"]
+            bx.plot([0, x], [y, y], color=GRID, lw=1, zorder=1)
+            bx.scatter(x, y, s=62, color=METHOD_COLORS[m] if ok else SURFACE, edgecolor=METHOD_COLORS[m],
+                       linewidth=1.8, zorder=3)
+            bx.annotate(f"{m[0]}  −{float(r['drop_vs_fp16_points']):.2f}" + ("" if ok else "  missed"), (x, y),
+                        xytext=(7, 0), textcoords="offset points", va="center", fontsize=7, color=INK2)
+    bx.set_yticks(range(len(budgets)), [f"budget\n≤ {b:g} point drop" for b in budgets], fontsize=8)
+    bx.invert_yaxis()
+    bx.set_xlim(-5, 108)
+    bx.grid(axis="y", visible=False)
+    bx.set_xlabel("latency added vs. all-INT8 (µs)")
+    bx.set_title("Each method per mAP budget (label: drop vs. FP16)", loc="left", fontsize=10, color=INK, pad=10)
+    for m, col in METHOD_COLORS.items():
+        bx.scatter([], [], s=62, color=col, label=m)
+    bx.scatter([], [], s=62, color=SURFACE, edgecolor=INK2, linewidth=1.8, label="hollow = budget missed")
+    bx.legend(loc="upper right", fontsize=7.5, frameon=False)
+
+    fig.suptitle("Mixed INT8/FP16 on RTX 4090: keep which YOLO11n groups in FP16?", x=0.01, ha="left",
+                 fontsize=11.5, color=INK)
+    fig.text(0.01, 0.01, "Additive prediction vs. measured (≤ 5 groups): mAP within 0.2 points, latency within 6 µs; "
+             "see results/mixed/pareto.csv.  Sources: results/mixed/*.csv, results/modelopt/*.csv, results/coco_eval.csv",
              fontsize=7, color=INK2)
-    fig.tight_layout(rect=(0, 0.02, 1, 1))
-    fig.savefig(R / "mixed/pareto.png", dpi=140, facecolor=SURFACE)
+    fig.tight_layout(rect=(0, 0.03, 1, 0.96))
+    fig.savefig(R / "mixed/pareto.png", dpi=150, facecolor=SURFACE)
     print("wrote results/mixed/pareto.csv, pareto.png")
     for r in rows:
         print(f"{r['method']:<14s} b={r['budget_drop_points']:<5s} pred {r['pred_mAP50_95']} / meas {r['mAP50_95']} "
