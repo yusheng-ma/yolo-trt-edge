@@ -1,5 +1,22 @@
 # DEVLOG
 
+## 2026-12-11 — GPU filter: threshold on the GPU, download only the candidates
+- Done: `cpp/src/gpu_filter.cu`: after the network, one thread per score of the class-major head output keeps (anchor, class) pairs above the threshold in a compact list (atomic counter, double-buffered per frame slot); the host downloads the count plus up to 1024 candidates (32 KB) with every frame and the rest only if there are more. NMS stays on the CPU (`nms_candidates`); candidates are sorted by (score, class, anchor) on both paths, so CPU scan and GPU filter give identical detections. `edge_infer --post gpu`, `bench_pipeline --post cpu|gpu`, `eval_cpp.sh` takes `EDGE_INFER_ARGS`.
+- Numbers (RTX 4090; commit 18e2186):
+  - Full val2017 mAP with the GPU filter: FP16 0.3931, INT8 0.3790, identical to the CPU scan (results/cpp/eval.csv, variants *_postgpu).
+  - Throughput at conf 0.25, batch 1, 500 images (results/pipeline/pipeline_post.csv, pipeline_post.png):
+    | raw frames | serial fps (latency µs) | overlapped fps (latency µs) |
+    |---|---|---|
+    | FP16, CPU scan | 1102 (908) | 1673 (1194) |
+    | FP16, GPU filter | **1804 (554)** | **1993** (1002) |
+    | INT8, CPU scan | 1209 (827) | 1914 (1044) |
+    | INT8, GPU filter | **2077 (482)** | **2347** (851) |
+  - With JPEG decode in the loop: 338–345 fps (CPU scan, serial) → 467–468 fps (GPU filter, overlapped); decode bounds it.
+- Problems / surprises:
+  - Moving the data reduction to the producer side changes the trade-off: with the GPU filter, serial mode already gives 1.6x / 1.7x the CPU-scan serial fps at the lowest latency; overlap adds only +10% / +13% fps but doubles the per-frame latency. For a latency-bound camera, serial + GPU filter is the better operating point.
+  - The overflow path (more than 1024 candidates) synchronizes the stream; it was not hit at conf 0.25 (overflow_frames = 0).
+- Next: RTX 3090 measurement against the pre-registered prediction (c821f26); what-if studies.
+
 ## 2026-12-11 — Post-processing off the critical path: contiguous score scan + CPU/GPU overlap
 - Done: `postprocess.cpp` scans the class-major head output one class row at a time (contiguous reads; the old anchor-major loop strided 33.6 KB per read). `cpp/tools/bench_pipeline` + `scripts/bench_pipeline.py`: frames/s of the C++ pipeline, serial vs. overlapped (double-buffered pinned input/output; the CPU post-processes frame i-1 and prepares frame i+1 while the GPU runs frame i), for raw frames (decoded before timing, like ISP frames) and with JPEG decode in the loop. Conf 0.25, batch 1, network in a CUDA graph.
 - Numbers (RTX 4090; commit 19d17e3):
