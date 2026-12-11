@@ -1,141 +1,105 @@
-# Making YOLO11n fast on a GPU, and explaining why it is (not) faster
+# YOLO11n from 273 to 5,875 frames/s on one GPU, and why INT8 alone was not enough
 
-TensorRT FP32/FP16/INT8 and mixed precision for YOLO11n, a C++/CUDA runtime, and an analytical latency model that
-predicted a second GPU before it was measured. RTX 4090 unless noted; batch 1, 640×640. Every number links to a CSV
-in [`results/`](results/) and the commit that produced it; [`DEVLOG.md`](DEVLOG.md) has the full log.
+A C++/CUDA TensorRT pipeline for YOLO11n on an RTX 4090, built step by step from a naive PyTorch pipeline, with
+every step measured end to end and checked on all 5000 COCO val2017 images. Every number links to a CSV in
+[`results/`](results/) and the commit that produced it; [`DEVLOG.md`](DEVLOG.md) has the full log.
 
-## Overview
+![end-to-end ladder](results/e2e/ladder.png)
 
-**Network only** (input already on the GPU, median of 1000 runs):
+| # | Step | Per frame | Frames/s | Frame latency | vs. naive | mAP50-95 |
+|---|---|---|---|---|---|---|
+| 0 | Naive: Python + PyTorch FP32 (OpenCV letterbox, torch NMS) | 3,663 µs | 273 | 3.7 ms | 1.0× | 0.3930 |
+| 1 | TensorRT FP16 engine, same Python pipeline | 2,179 µs | 459 | 2.2 ms | 1.7× | 0.3930 |
+| 2 | C++ runtime: fused CUDA letterbox, CUDA graph, CPU NMS | 908 µs | 1,101 | 0.9 ms | 4.0× | 0.3931 |
+| 3 | + threshold on the GPU, download only candidates | 562 µs | 1,778 | 0.6 ms | 6.5× | 0.3931 |
+| 4 | + batch 16 camera streams per run | 283 µs | 3,539 | 4.5 ms | 13.0× | 0.3932 |
+| 5 | + overlap CPU and GPU across batches | 213 µs | 4,690 | 6.8 ms | **17.2×** | 0.3932 |
+| 6 | INT8 network (post-training quantization, minmax) | 170 µs | 5,875 | 5.4 ms | **21.5×** | 0.3789 |
 
-| # | Step | Latency | vs. PyTorch | mAP50-95 |
-|---|---|---|---|---|
-| 0 | PyTorch FP32 | 1721 µs | 1.0× | 0.3930 |
-| 1 | TensorRT FP32 | 906 µs | 1.9× | 0.3930 |
-| 2 | TensorRT FP16 | 547 µs | 3.1× | 0.3930 |
-| 3 | + CUDA graph (C++) | 424 µs | 4.1× | 0.3930 |
-| 4 | INT8 (PTQ, minmax) | 346 µs | 5.0× | 0.3790 |
+Raw frames as a camera delivers them (no JPEG decode); letterbox, network and decode + NMS at conf 0.25; RTX 4090,
+TensorRT 10.16, clocks not lockable (state recorded per run). Rows 0–1: sums of per-stage means; rows 2–6: wall-clock
+over 1024 frames. Frame latency is the batch's latency. mAP on all 5000 val2017 images (conf 0.001).
+Source: [`results/e2e/ladder.csv`](results/e2e/ladder.csv).
 
-**Whole pipeline, per frame** (raw frames as a camera delivers them; letterbox, network, decode + NMS at conf 0.25):
+## What each step removed
 
-| # | Step | Per frame | Frames/s | vs. Python | mAP50-95 |
+- **TensorRT FP16** (1): fused, tuned kernels instead of PyTorch eager. Network 2087 → 648 µs inside the same Python
+  pipeline ([`e2e/stages.csv`](results/e2e/stages.csv)).
+- **C++ runtime** (2): one CUDA kernel does letterbox, padding, /255 and HWC→CHW on the raw uint8 frame
+  (63 µs with upload vs. 557 µs in OpenCV, [`cpp/preprocess.csv`](results/cpp/preprocess.csv)); the network is
+  replayed from a CUDA graph, which removes the CPU launch of each of its ~170 kernels (−23% network latency,
+  [`graph/bench.csv`](results/graph/bench.csv)).
+- **On-GPU output filtering** (3): the head outputs 8400 boxes × 80 scores (2.8 MB) per frame, yet ~5 boxes survive.
+  A GPU kernel keeps scores above the threshold, so the download drops to ~32 KB; NMS stays on the CPU, as on an edge
+  SoC's Arm cores. Same detections.
+- **Batching streams** (4): 16 camera frames per network run fill the GPU (next section).
+- **Overlap** (5): the CPU post-processes batch *i* and prepares *i+1* while the GPU runs; more throughput, more latency.
+- **INT8** (6): 1.4 mAP points for the last 25%. Without accuracy loss the pipeline reaches 4,690 frames/s (17.2×).
+
+## INT8 vs. theory: 55% at batch 1, 71% with batching
+
+INT8 tensor cores do about twice the math of FP16 (measured INT8 / FP16 GEMM ratio: 2.17×,
+[`ceilings.csv`](results/ceilings.csv)). At batch 1, the INT8 network is only 1.20× faster than FP16, 55% of that.
+Nsight Systems kernel traces (thread blocks per kernel, no hardware counters) show why: YOLO11n's convolutions are too
+small to fill the 4090's 128 SMs, and the GPU idles between kernels. Faster math does not help kernels that leave half
+the GPU empty. Batching fills it:
+
+![SM fill vs. batch](results/nsys/sm_fill.png)
+
+| Batch | SMs with work during convs (FP16 / INT8) | GPU busy | INT8 / FP16 (network) | Share of 2.17× | Batch latency, INT8 |
 |---|---|---|---|---|---|
-| 0 | Python: OpenCV → TensorRT FP16 → torch NMS | 2179 µs\* | 459 | 1.0× | 0.3930 |
-| 1 | C++: fused CUDA letterbox + CUDA graph, CPU NMS | 908 µs | 1102 | 2.4× | 0.3931 |
-| 2 | + threshold on the GPU, download only candidates | **554 µs** | **1804** | **3.9×** | **0.3931** |
-| 3 | INT8 network | 482 µs | 2077 | 4.5× | 0.3790 |
-| 3b | mixed INT8/FP16 (ILP) instead of INT8 | 491 µs | 2038 | 4.4× | 0.3800 |
-| 4 | INT8 + overlap CPU/GPU across frames | 426 µs† | 2347 | 5.1× | 0.3790 |
+| 1 | 48% / 54% | 80% | 1.20× | 55% | 0.46 ms |
+| 4 | 73% / 78% | 85–87% | 1.24× | 57% | 0.67 ms |
+| 16 | 86% / 85% | 93–95% | 1.42× | 66% | 1.56 ms |
+| 32 | 92% / 90% | 97% | **1.54×** | **71%** | 3.04 ms |
 
-Step 2 is the best point without losing accuracy. \* Sum of stage means; other rows wall-clock over 500 frames.
-† Time between frames; per-frame latency 851 µs. mAP on all 5000 COCO val2017 images (conf 0.001), speed at conf 0.25.
-Sources: [`benchmark.csv`](results/benchmark.csv) @ 2663296, [`graph/bench.csv`](results/graph/bench.csv) @ 16ffca6,
-[`e2e/stages.csv`](results/e2e/stages.csv) @ 5554bd9, [`pipeline/pipeline_post.csv`](results/pipeline/pipeline_post.csv)
-@ 18e2186 / b8af200, mAP [`coco_eval.csv`](results/coco_eval.csv), [`cpp/eval.csv`](results/cpp/eval.csv).
+Sources: [`nsys/sm_fill.csv`](results/nsys/sm_fill.csv), [`batch/bench.csv`](results/batch/bench.csv).
+The price is latency: a frame waits for its batch. End to end the INT8 gain is smaller (1.18× → 1.28×, batch 1 → 32)
+because pre- and post-processing do not get faster with INT8; beyond batch 16 the per-frame upload and post-processing,
+not the network, bound the pipeline (batch 32 is slower than 16 end to end).
 
-**Findings**
+## Accuracy: calibration and mixed precision
 
-1. **INT8 is only 1.18× faster than FP16 at batch 1** (vs. a measured 2.13× math ratio): the time goes to ~170 small
-   kernels with a fixed cost each, not to math. The gain grows to 1.54× at batch 32.
-2. **A latency model from microbenchmarks alone** is within 12–13% on the 4090 at batch 1 and **predicted the RTX 3090
-   within 5–15% before it was measured**. What-if: −40% from halving per-kernel cost, ≤4% from 2× INT8 throughput.
-3. **Mixed precision by ILP** never missed its accuracy budget; post-training quantization of this model plateaus at
-   about −1.2 mAP however it is calibrated.
-4. **Outside the network**, fusing preprocessing (8.8× vs. OpenCV) and reducing the 2.8 MB output on the GPU gave
-   the largest end-to-end wins.
+- Calibration decides the INT8 cost: entropy (KL) calibration loses 6.55 mAP points, minmax 1.40
+  ([`coco_eval.csv`](results/coco_eval.csv)).
+- Mixed precision chosen by an ILP (`scipy.optimize.milp`) over measured per-block accuracy recovery and latency cost
+  met the 1.75 / 1.5 / 1.25-point budgets at the lowest latency of the methods compared (no method met 1.0 point
+  without being slower than FP16); post-training quantization of this model plateaus at about −1.2 mAP (best mixed 0.3810, NVIDIA ModelOpt 0.3805); TensorRT's own precision choice is
+  already close ([`mixed/pareto.png`](results/mixed/pareto.png)). Below 1 point would need quantization-aware training.
 
----
+## Further reading: a latency model that predicted another GPU
 
-## 1. TensorRT and INT8 calibration
-
-- Calibration matters most: entropy calibration loses **6.55** mAP points (0.3275), minmax **1.40** (0.3790).
-- Keeping the whole detection head in FP16 recovers only 0.17 points: the loss is spread over the network.
-- Full table with throughput and GPU memory: [`results/summary.csv`](results/summary.csv).
-
-## 2. Why INT8 is only 1.18× faster at batch 1
-
-- **The GPU is mostly not doing math**: 176 kernels, median 2.5 µs each, 117 µs idle between them (Nsight Systems,
-  [`nsys/summary.csv`](results/nsys/summary.csv)).
-- **Layers cannot fill the GPU**: 75 of 85 FP16 convolutions launch less than one wave of thread blocks.
-- **The classic roofline explains only 31% (FP16) / 24% (INT8)** of the latency ([`roofline/`](results/roofline/)).
-- **Batch size is what unlocks INT8**: 1.18× → 1.24× → 1.42× → 1.54× at batch 1/4/16/32 ([`batch/batch.csv`](results/batch/batch.csv)).
-
-![batch sweep](results/batch/batch.png)
-
-## 3. CUDA graph
-
-Replaying the TensorRT enqueue from a CUDA graph removes the CPU launch of each kernel: **−23%** (FP16 547 → 424 µs,
-INT8 459 → 346 µs). The saving is ~113–153 µs at every batch size, a fixed cost per kernel. It cannot remove each
-kernel's own GPU-side cost, which the model below captures.
-
-## 4. Latency model, checked on a second GPU
-
-Per fused layer *i* (FLOPs *F*, activation bytes *A*, weight bytes *W*, *k* kernels, *n* thread blocks), with every
-hardware parameter measured by a microbenchmark ([`ceilings.csv`](results/ceilings.csv)) and nothing fitted to YOLO:
-
-```
-t_i = α·k_i + max(F_i / P_dtype, (A_i + W_i) / BW_i) / u_i      latency = Σ t_i
-BW_i: L2 if the layer fits, else DRAM;  u_i = SM fill;  α = 1.58 µs (tiny real kernel)
-```
-
-- Error at batch 1: classic roofline −57% / −69%, this model **−12% / −13%** (FP16 / INT8); batch 4–32: −19% to −37%.
-- **RTX 3090, predicted first** (prediction committed in c821f26, then measured): −5% / −15% at batch 1; the
-  3090/4090 slowdown within 8% at batch 1 and 32 ([`cross_gpu.csv`](results/perf_model/cross_gpu.csv)).
-- **What-if**: for batch-1 edge inference, fewer or cheaper kernels is the lever, not TOPS; bandwidth matters at large batch.
-
-![what-if vs. measurement](results/perf_model/what_if_vs_measured.png)
-
-## 5. Mixed precision
-
-Per YOLO block, measured from the all-INT8 end: **recovery** (mAP regained) and **cost** (latency added, including
-INT8↔FP16 conversions) when only that block is FP16. An ILP (`scipy.optimize.milp`) minimizes latency under an mAP
-budget; every chosen configuration was built and measured ([`mixed/pareto.csv`](results/mixed/pareto.csv)).
-
-- At a 1.25-point budget: ILP −1.20 at +10 µs; "largest recovery first" −1.31 at +20 µs (misses the budget).
-- The additive model holds up to 5 groups (within 0.2 points / 6 µs) and breaks at 19, where boundaries dominate.
-- **PTQ plateaus at ~−1.2 mAP**: best mixed config 0.3810, NVIDIA ModelOpt 0.3805, FP16 head 0.3807. The < 1 point
-  target would need quantization-aware training. TensorRT's own precision choice is already on the Pareto front.
-
-![mixed precision Pareto](results/mixed/pareto.png)
-
-## 6. The C++ pipeline
-
-- **Fused preprocessing** (letterbox + /255 + HWC→CHW in one kernel on the raw uint8 image): 63 µs including upload
-  vs. 557 µs in OpenCV; the kernel itself is 9.7 µs ([`cpp/preprocess.csv`](results/cpp/preprocess.csv)).
-- **Post-processing placement**: the head outputs 8400 × 80 scores (2.8 MB). Downloading and scanning them on the CPU
-  cost 320–410 µs (113 µs download + 205–297 µs scan) for ~5 final boxes. A GPU kernel keeps only scores above the threshold (download ~32 KB); NMS stays on
-  the CPU, as on an edge SoC's Arm cores. Same detections, same mAP.
-- **Overlap vs. latency**: running the CPU part of frame *i* during the GPU part of frame *i+1* gives +52% when the
-  CPU work is large, but after the GPU filter only +10–13% fps at ~2× latency. For one real-time camera,
-  serial + GPU filter is the better point.
-
-![pipeline throughput](results/pipeline/pipeline_post.png)
+An analytical model, `t = α·kernels + max(FLOPs / peak, bytes / bandwidth) / SM fill` per layer with every hardware
+parameter from a microbenchmark, is within 12–13% of the 4090 at batch 1, and predicted an RTX 3090 within 5–15%
+before it was measured (prediction committed first, c821f26). What-if studies with it: halving the per-kernel cost
+saves ~40% at batch 1, doubling INT8 throughput ≤4% ([`perf_model/`](results/perf_model/),
+[`what_if_vs_measured.png`](results/perf_model/what_if_vs_measured.png)).
 
 ## Reproduce
 
 ```bash
 conda env create -f env/environment.yml && conda activate edge-yolo
 export CUDA_VISIBLE_DEVICES=0 EDGE_YOLO_DATA=/path/to/data EDGE_YOLO_ENGINES=/path/to/engines
-python scripts/export_onnx.py && python scripts/build_engine.py --precision fp16      # fp32 | int8 --calib minmax
-python scripts/eval_coco.py --backend trt --model $EDGE_YOLO_ENGINES/<engine> --precision fp16
-python scripts/run_benchmark.py --backend trt --model $EDGE_YOLO_ENGINES/<engine>
+python scripts/export_onnx.py [--batch 16] && python scripts/build_engine.py --precision fp16   # int8 --calib minmax
 cpp/fetch_deps.sh && cmake -S cpp -B cpp/build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build cpp/build
+EDGE_INFER_ARGS="--post gpu" scripts/eval_cpp.sh <engine> <out.csv> "<note>"   # mAP through the C++ runtime
+python scripts/bench_e2e.py --naive && python scripts/bench_pipeline.py --batches 1 4 16 32
+python analysis/plot_e2e_ladder.py && python analysis/plot_sm_fill.py
 ```
 
-Analysis and benchmark scripts are in [`analysis/`](analysis/) and [`scripts/`](scripts/), each with a docstring.
-Every benchmark refuses to run if another process is on the GPU and records clocks, temperature and power
-(clocks cannot be locked without root).
+Every benchmark refuses to run if another process is on the GPU and records clocks, temperature and power. Other
+tools ([`scripts/`](scripts/), [`analysis/`](analysis/)) have docstrings.
 
 ## Limitations
 
-- The model under-predicts at batch ≥ 4 and uses the 4090's engine structure for the 3090.
+- One GPU family for the main results (RTX 4090); clocks cannot be locked without root.
+- "Camera streams" are COCO images replayed from memory; a frame's wait for its batch to fill is not modeled.
 - INT8 uses TensorRT's implicit-quantization calibrators (deprecated in TensorRT 10; compared once with ModelOpt Q/DQ).
-- JPEG decode (stb_image) is 1.4× slower than OpenCV; it only matters for JPEG input, not camera frames.
 
 ## Related work
 
 Roofline (Williams et al., CACM 2009) · Integer quantization for inference (Wu et al., 2020) · HAQ (Wang et al.,
-CVPR 2019) · HAWQ-V3 (Yao et al., ICML 2021) · Hockney latency + work model (1994) · YOLOv10, NMS-free (Wang et al., 2024).
+CVPR 2019) · HAWQ-V3 (Yao et al., ICML 2021) · YOLOv10, NMS-free detection (Wang et al., 2024).
 
 ## License
 
