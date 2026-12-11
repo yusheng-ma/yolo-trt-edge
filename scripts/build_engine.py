@@ -188,6 +188,9 @@ def main() -> None:
         config.set_flag(trt.BuilderFlag.INT8)
         calib_cache = args.calib_cache or out.with_suffix(".calib.cache")
         images = C.calib_image_list(args.calib_images)
+        if network.get_input(0).shape[0] != 1 and not calib_cache.exists():
+            raise SystemExit("the calibrator feeds batch 1: for a batch > 1 network pass --calib-cache "
+                             "from the batch-1 build (scales are per tensor name, independent of batch)")
         if calib_cache.exists():
             prog.phase("build (calibration cache reused)")
         else:

@@ -121,7 +121,8 @@ def main() -> None:
 
         trt_version = trt.__version__
         runner = C.TrtRunner(args.model)
-        runner.input.copy_(x)
+        runner.input.copy_(x.expand_as(runner.input))  # same image in every batch slot
+        batch = runner.input.shape[0]
         meta_path = args.model.with_suffix(".json")
         meta = json.loads(meta_path.read_text()) if meta_path.exists() else {}
         precision = args.precision or meta.get("precision", "?")
@@ -141,6 +142,7 @@ def main() -> None:
         elif precision != "fp32":
             raise SystemExit("pytorch precision must be fp32 or fp16")
         variant = args.variant or f"pytorch_{precision}"
+        batch = 1
 
         @torch.inference_mode()
         def step():
@@ -179,7 +181,7 @@ def main() -> None:
             step()
         t1.record(stream)
         t1.synchronize()
-        thr = args.iters / (t0.elapsed_time(t1) / 1000.0)
+        thr = args.iters * batch / (t0.elapsed_time(t1) / 1000.0)  # images per second
         st = sampler.stop()
     prog.close()
 
@@ -191,7 +193,7 @@ def main() -> None:
 
     row = {
         "date": dt.date.today().isoformat(), "commit": C.git_commit(), "variant": variant,
-        "backend": args.backend, "precision": precision, "batch": 1, "imgsz": 640,
+        "backend": args.backend, "precision": precision, "batch": batch, "imgsz": 640,
         "warmup": args.warmup, "iters": args.iters,
         "median_ms": f"{np.median(lat):.4f}", "p90_ms": f"{np.percentile(lat, 90):.4f}",
         "mean_ms": f"{lat.mean():.4f}", "min_ms": f"{lat.min():.4f}", "max_ms": f"{lat.max():.4f}",
@@ -217,7 +219,7 @@ def main() -> None:
 
     png = None
     if not args.no_plot:
-        png = save_plot(lat, variant, gpu, gtag, args.iters)
+        png = save_plot(lat, variant, gpu, gtag, args.iters, batch)
 
     args.csv.parent.mkdir(parents=True, exist_ok=True)
     new = not args.csv.exists()
@@ -229,7 +231,7 @@ def main() -> None:
     print(f"appended to {args.csv.relative_to(C.REPO)}" + (f", plot {png.relative_to(C.REPO)}" if png else ""))
 
 
-def save_plot(lat, variant, gpu, gtag, iters):
+def save_plot(lat, variant, gpu, gtag, iters, batch=1):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -242,7 +244,7 @@ def save_plot(lat, variant, gpu, gtag, iters):
         ax.axvline(v, color="k", ls=ls, lw=1, label=f"{name} {v:.3f} ms")
     ax.set_xlabel("latency per inference (ms)")
     ax.set_ylabel("count")
-    ax.set_title(f"{variant} on {gpu} (batch 1, {iters} iters)", fontsize=9)
+    ax.set_title(f"{variant} on {gpu} (batch {batch}, {iters} iters)", fontsize=9)
     ax.legend(fontsize=8)
     fig.tight_layout()
     png = plots / f"bench_{variant}_{gtag}.png"

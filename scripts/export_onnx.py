@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export YOLO11n to a static-shape ONNX model (batch 1, 3 x imgsz x imgsz).
+"""Export YOLO11n to a static-shape ONNX model (batch B, default 1, 3 x imgsz x imgsz).
 
 Output tensor: (1, 84, N) = box cx,cy,w,h + 80 class scores, decoded inside the
 graph; NMS is NOT in the graph (done by scripts/common.py or later on the GPU).
@@ -18,6 +18,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--weights", type=Path, default=C.WEIGHTS)
     ap.add_argument("--imgsz", type=int, default=640)
+    ap.add_argument("--batch", type=int, default=1, help="static batch size (batch sweep)")
     ap.add_argument("--opset", type=int, default=17)
     ap.add_argument("--out", type=Path, help="default: $EDGE_YOLO_DATA/models/yolo11n_<imgsz>.onnx")
     args = ap.parse_args()
@@ -25,11 +26,11 @@ def main() -> None:
     from ultralytics import YOLO
     import onnx
 
-    out = args.out or C.MODELS / f"yolo11n_{args.imgsz}.onnx"
+    out = args.out or C.MODELS / (f"yolo11n_{args.imgsz}" + (f"_b{args.batch}" if args.batch > 1 else "") + ".onnx")
     out.parent.mkdir(parents=True, exist_ok=True)
     # Export on CPU: the graph does not depend on the device.
     produced = YOLO(str(args.weights)).export(format="onnx", imgsz=args.imgsz, opset=args.opset,
-                                              dynamic=False, simplify=True, batch=1, device="cpu")
+                                              dynamic=False, simplify=True, batch=args.batch, device="cpu")
     shutil.move(produced, out)
 
     m = onnx.load(str(out))
