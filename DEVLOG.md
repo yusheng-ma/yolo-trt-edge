@@ -1,5 +1,16 @@
 # DEVLOG
 
+## 2026-12-11 — Batched multi-stream C++ pipeline; end-to-end ladder
+- Done: `edge_infer` runs batch-B engines (B images per inference, per-image post-processing) for mAP; `bench_pipeline` treats a batch-B engine as B camera streams per run (per-slot upload + letterbox, one network run, per-frame GPU filter and CPU NMS, serial or overlapped across batches). `analysis/plot_e2e_ladder.py`: end-to-end ladder from the naive PyTorch pipeline (results/e2e/ladder.csv, ladder.md, ladder.png, figure commit a97a44c).
+- Numbers (RTX 4090, raw frames, conf 0.25, 1024 frames after warmup; results/pipeline/pipeline_batch.csv @ 8500340):
+  - mAP is unchanged by batching (results/cpp/eval.csv @ f582aef / 8500340): FP16 0.3931 (b1) / 0.3933 / 0.3932 / 0.3932 (b4/16/32); INT8 0.3790 / 0.3788 / 0.3789 / 0.3792.
+  - GPU filter, overlapped: FP16 1997 / 3861 / 4691 / 4404 fps, INT8 2364 / 4562 / 5876 / 5649 fps at batch 1/4/16/32; batch latency INT8 b16 5.4 ms, b32 11.1 ms.
+  - Ladder (per frame, no JPEG decode): naive Python + PyTorch FP32 3663 µs (273 fps) → TensorRT FP16 in Python 2179 → C++ 908 → + GPU filter 562 → + 16 streams 283 → + overlap 213 µs (4690 fps, 17.2x, mAP 0.3932) → INT8 170 µs (5875 fps, 21.5x, mAP 0.3789, frame latency 5.4 ms).
+  - End-to-end INT8/FP16 (GPU filter, overlapped): 1.18x (b1) → 1.25x (b16) → 1.28x (b32), below the network-only 1.54x at b32: the rest of the pipeline does not speed up with INT8.
+- Problems / surprises:
+  - Batch 32 is slower than 16 end to end (both precisions). Candidate, not measured: the per-frame raw upload (~0.9 MB, ~52 µs at batch 1, results/e2e/stages.csv) and per-frame post-processing now bound the pipeline, not the network.
+- Next: README around the two stories (end-to-end speedup with batching; INT8 vs. theory via SM fill), CV bullets with these numbers.
+
 ## 2026-12-11 — Naive end-to-end baseline; SM fill vs. batch (Nsight Systems)
 - Done: `bench_e2e.py --naive`: the same Python pipeline with PyTorch FP32 eager (TF32 off) instead of TensorRT, as the end-to-end starting point. `trace_kernels.py` on FP16 / INT8 minmax engines at batch 1/4/16/32; `analysis/plot_sm_fill.py`: per batch, the time-weighted share of SMs with a thread block during conv kernels (one resident block per SM assumed) and GPU busy %, next to the INT8/FP16 speedup.
 - Numbers (RTX 4090):

@@ -1,0 +1,8 @@
+step,name,us_per_frame,fps,frame_latency_us,speedup_vs_naive,mAP50_95,accuracy,source
+0,"Naive: Python + PyTorch FP32 (OpenCV letterbox, torch NMS)",3663.1,273,3663,1.0,0.3930,lossless,results/e2e/stages.csv @ f751cf0
+1,"TensorRT FP16 engine, same Python pipeline",2178.9,459,2179,1.7,0.3930,lossless,results/e2e/stages.csv @ 5554bd9
+2,"C++ runtime: fused CUDA letterbox, CUDA graph, CPU NMS",908.2,1101,908,4.0,0.3931,lossless,results/pipeline/pipeline_batch.csv @ 8500340
+3,"+ threshold on the GPU, download only candidates",562.4,1778,562,6.5,0.3931,lossless,results/pipeline/pipeline_batch.csv @ 8500340
+4,+ batch 16 camera streams per run,282.6,3539,4522,13.0,0.3932,lossless,results/pipeline/pipeline_batch.csv @ 8500340
+5,+ overlap CPU and GPU across batches,213.2,4690,6752,17.2,0.3932,lossless,results/pipeline/pipeline_batch.csv @ 8500340
+6,"INT8 network (PTQ, minmax)",170.2,5875,5388,21.5,0.3789,int8,results/pipeline/pipeline_batch.csv @ 8500340
