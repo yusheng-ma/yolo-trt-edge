@@ -1,0 +1,9 @@
+date,commit,engine,source,mode,frames,fps,us_per_frame,mean_latency_us,mean_detections,gpu,sm_clock_mhz_median,mem_clock_mhz_median,temp_c_max,power_w_median,clocks_locked,driver,note
+2026-12-11,19d17e3,yolo11n_640_fp16_rtx4090,raw,serial,500,1104.1,905.7,905.7,5.43,NVIDIA GeForce RTX 4090,210,405,50,15.2,False,580.159.04,"batch 1, conf 0.25, CUDA graph"
+2026-12-11,19d17e3,yolo11n_640_fp16_rtx4090,raw,overlapped,500,1673.0,597.7,1194.2,5.43,NVIDIA GeForce RTX 4090,210,405,50,15.2,False,580.159.04,"batch 1, conf 0.25, CUDA graph"
+2026-12-11,19d17e3,yolo11n_640_fp16_rtx4090,jpeg,serial,500,340.0,2941.1,2941.1,5.43,NVIDIA GeForce RTX 4090,2805,10251,50,91.5,False,580.159.04,"batch 1, conf 0.25, CUDA graph"
+2026-12-11,19d17e3,yolo11n_640_fp16_rtx4090,jpeg,overlapped,500,419.3,2384.7,4763.6,5.43,NVIDIA GeForce RTX 4090,2805,10251,50,91.5,False,580.159.04,"batch 1, conf 0.25, CUDA graph"
+2026-12-11,19d17e3,yolo11n_640_int8_minmax_rtx4090,raw,serial,500,1194.5,837.2,837.2,5.37,NVIDIA GeForce RTX 4090,2595,10501,51,70.3,False,580.159.04,"batch 1, conf 0.25, CUDA graph"
+2026-12-11,19d17e3,yolo11n_640_int8_minmax_rtx4090,raw,overlapped,500,1922.6,520.1,1039.1,5.37,NVIDIA GeForce RTX 4090,2595,10501,51,70.3,False,580.159.04,"batch 1, conf 0.25, CUDA graph"
+2026-12-11,19d17e3,yolo11n_640_int8_minmax_rtx4090,jpeg,serial,500,349.1,2864.2,2864.1,5.37,NVIDIA GeForce RTX 4090,2805,10251,51,87.0,False,580.159.04,"batch 1, conf 0.25, CUDA graph"
+2026-12-11,19d17e3,yolo11n_640_int8_minmax_rtx4090,jpeg,overlapped,500,418.3,2390.4,4775.3,5.37,NVIDIA GeForce RTX 4090,2805,10251,51,87.0,False,580.159.04,"batch 1, conf 0.25, CUDA graph"

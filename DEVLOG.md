@@ -1,5 +1,23 @@
 # DEVLOG
 
+## 2026-12-11 — Post-processing off the critical path: contiguous score scan + CPU/GPU overlap
+- Done: `postprocess.cpp` scans the class-major head output one class row at a time (contiguous reads; the old anchor-major loop strided 33.6 KB per read). `cpp/tools/bench_pipeline` + `scripts/bench_pipeline.py`: frames/s of the C++ pipeline, serial vs. overlapped (double-buffered pinned input/output; the CPU post-processes frame i-1 and prepares frame i+1 while the GPU runs frame i), for raw frames (decoded before timing, like ISP frames) and with JPEG decode in the loop. Conf 0.25, batch 1, network in a CUDA graph.
+- Numbers (RTX 4090; commit 19d17e3):
+  - Full val2017 mAP unchanged with the new scan: FP16 0.3931, INT8 0.3790 (results/cpp/eval.csv).
+  - Post-processing at conf 0.25: 297 → 205 µs mean; at conf 0.001: 635 → 567 µs (results/e2e/stages.csv, rows of 5554bd9 vs. 19d17e3). The remaining 205 µs is one core reading the 2.8 MB output (~14 GB/s).
+  - Throughput (results/pipeline/pipeline.csv, pipeline.png; 500 images after 20 warmup):
+    | | serial fps | overlapped fps | µs/frame overlapped | mean latency overlapped |
+    |---|---|---|---|---|
+    | FP16, raw frames | 1104 | **1673** (+52%) | 597.7 | 1194 µs (serial 906) |
+    | INT8, raw frames | 1195 | **1923** (+61%) | 520.1 | 1039 µs (serial 837) |
+    | FP16, JPEG in loop | 340 | 419 | 2384.7 | 4764 µs |
+    | INT8, JPEG in loop | 349 | 418 | 2390.4 | 4775 µs |
+- Problems / surprises:
+  - With overlap the raw-frame pipeline is GPU-bound: 597.7 µs/frame ≈ upload 52 + letterbox 9 + network 454 + output download 113 µs (results/e2e/stages.csv). Post-processing is fully hidden, so the faster scan no longer changes throughput; the 113 µs download of the full 84 × 8400 head output is now the largest non-network cost.
+  - Overlap trades latency for throughput (+29% / +24% per-frame latency with raw frames).
+  - With JPEG decode the CPU decode (~2.1 ms) bounds both modes.
+- Next: RTX 3090 prediction and what-if studies (W3-6). Option, not decided: reduce the head output on the GPU (per-anchor max score + threshold) to shrink the download, keeping NMS on the CPU.
+
 ## 2026-12-11 — W3-4 (part 2): end-to-end per-image breakdown, C++ vs. Python
 - Done: `cpp/tools/bench_e2e` times each stage of the C++ pipeline back to back per image (stb decode → uint8 upload → fused letterbox → network from a CUDA graph → raw output download → CPU decode + NMS at conf 0.001 and 0.25); `scripts/bench_e2e.py` times the same stages of the Python eval path (cv2.imread → OpenCV letterbox, 1 thread → float upload → network with plain launches → torch/torchvision decode + NMS on the GPU) and records the GPU state.
 - Numbers (RTX 4090, batch 1, 500 val2017 images after 20 warmup; mean µs per image; results/e2e/stages.csv, e2e_fp16.png, e2e_int8_minmax.png; commit 5554bd9):
