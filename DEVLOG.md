@@ -1,5 +1,13 @@
 # DEVLOG
 
+## 2026-12-11 — ILP mixed precision end to end; README condensed
+- Done: ran the ILP-chosen mixed engine ({23 rest, 10, 9} in FP16, rest INT8) through the C++ runtime (mAP with the GPU filter, `bench_pipeline.py`). README: mAP column in the end-to-end table, mixed row added, whole README condensed to overview tables + findings + one short section per technique.
+- Numbers (RTX 4090; commit b8af200): C++ mAP 0.3800 (results/cpp/eval.csv; the Python path measured 0.3810 for the same engine, results/mixed/eval.csv @ 407c742); raw frames, GPU filter, serial 2038 fps at 490.6 µs, overlapped 2290 fps at 872 µs latency (results/pipeline/pipeline_post.csv).
+- Problems / surprises:
+  - The mixed engine is +0.10 mAP over INT8 minmax with TensorRT's own precision choice (0.3790) at 1.9% lower fps: the ILP recovered 0.8 points relative to forced all-INT8 (0.3727), but TensorRT's default INT8 build is already close to that point.
+  - C++ vs. Python mAP differs by 0.0010 for this engine (0.0000–0.0002 for FP16 / INT8 minmax): JPEG decoder difference (stb_image vs. libjpeg-turbo).
+- Next: README review; repository visibility.
+
 ## 2026-12-11 — W4: README rewritten as the project write-up; summary table; privacy check
 - Done: README rewritten (blog style: two overview tables of cumulative speedups, then one section per technique with its figure, numbers, sources and commits; reproduce, limitations, related work). `analysis/summary_table.py` builds the headline RTX 4090 table from named CSV rows (results/summary.csv, summary.md). Privacy scan of all tracked files, PNG metadata, commit messages and history: one machine name in a DEVLOG line (fixed in a60c688); it remains in local, unpushed history by decision (rewriting would invalidate every recorded commit hash). Interactive visualization skipped (stretch).
 - Numbers: none new; all README numbers are links to existing results/ rows (paths and commits checked by script).
