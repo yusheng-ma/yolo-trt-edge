@@ -1,0 +1,9 @@
+variant,mAP50_95,latency_ms,p90_ms,graph_latency_ms,throughput_ips,gpu_mem_mb,map_source,bench_source
+PyTorch FP32,0.3930,1.721,1.789,,588,614,results/coco_eval.csv @ 9a1e585,results/benchmark.csv @ 2663296
+PyTorch FP16,,2.010,2.030,,500,602,,results/benchmark.csv @ 2663296
+TensorRT FP32,0.3930,0.906,0.907,,1107,482,results/coco_eval.csv @ 2663296,results/benchmark.csv @ 2663296
+TensorRT FP16,0.3930,0.547,0.548,0.424,1858,534,results/coco_eval.csv @ 2663296,results/benchmark.csv @ 2663296
+"TensorRT INT8, entropy calibration",0.3275,0.459,0.460,,2192,472,results/coco_eval.csv @ 2663296,results/benchmark.csv @ 2663296
+"TensorRT INT8, minmax calibration",0.3790,0.456,0.490,0.346,2205,472,results/coco_eval.csv @ 2663296,results/benchmark.csv @ 2663296
+"INT8, ModelOpt entropy (explicit Q/DQ)",0.3805,0.479,0.480,,2103,532,results/modelopt/eval.csv @ d861a5c,results/modelopt/bench.csv @ d861a5c
+"Mixed INT8/FP16, ILP choice (3 groups FP16)",0.3810,0.478,0.513,,2101,470,results/mixed/eval.csv @ 407c742,results/mixed/bench.csv @ 407c742
