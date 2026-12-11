@@ -2,7 +2,7 @@
 #pragma once
 
 #include <NvInferRuntime.h>
-#include <cuda_runtime_api.h>
+#include <cuda_runtime.h>  // C++ API: typed cudaMalloc(T**) overloads
 
 #include <memory>
 #include <string>

@@ -1,6 +1,7 @@
 // edge_infer: run a TensorRT YOLO11 engine over a list of images, write detections as CSV.
 //
 //   edge_infer --engine <file.engine> --list <images.txt> --out <dets.csv> [--conf 0.001 --iou 0.7 --max-det 300]
+//              [--preprocess cpu|gpu]  (default gpu: fused CUDA kernel; cpu: reference letterbox)
 //              [--dump-inputs N]   (debug: raw float32 CHW of the first N inputs, <out>.input_<id>.f32)
 //
 // images.txt: one "<image_id> <path>" per line. Output CSV: image_id,cls,score,x,y,w,h
@@ -17,6 +18,7 @@
 
 #include "image.hpp"
 #include "postprocess.hpp"
+#include "preprocess.cuh"
 #include "trt_engine.hpp"
 
 using namespace edge;
@@ -25,6 +27,7 @@ int main(int argc, char** argv) {
     std::string engine_path, list_path, out_path;
     PostprocessParams pp;
     int dump_inputs = 0;  // debug: write the first N preprocessed inputs as raw float32 CHW next to --out
+    std::string pre = "gpu";
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
         auto next = [&]() -> std::string {
@@ -38,6 +41,7 @@ int main(int argc, char** argv) {
         else if (a == "--iou") pp.iou = std::stof(next());
         else if (a == "--max-det") pp.max_det = std::stoi(next());
         else if (a == "--dump-inputs") dump_inputs = std::stoi(next());
+        else if (a == "--preprocess") pre = next();
         else fail("unknown argument " + a);
     }
     if (engine_path.empty() || list_path.empty() || out_path.empty())
@@ -58,6 +62,9 @@ int main(int argc, char** argv) {
     CUDA_CHECK(cudaMallocHost(reinterpret_cast<void**>(&h_in), in.bytes));
     CUDA_CHECK(cudaMallocHost(&h_out, out.bytes));
     std::vector<float> pred(out.count);
+    if (pre != "cpu" && pre != "gpu") fail("--preprocess must be cpu or gpu");
+    uint8_t* d_src = nullptr;  // raw RGB image on the device (gpu preprocessing), grown as needed
+    size_t d_src_bytes = 0;
 
     std::ifstream lf(list_path);
     if (!lf) fail("cannot open " + list_path);
@@ -74,14 +81,29 @@ int main(int argc, char** argv) {
         if (!(ss >> id >> path)) continue;
         Image img = load_rgb(path);
         Letterbox g = letterbox_geometry(img.w, img.h, size);
-        letterbox_cpu(img, size, g, h_in);
+        if (pre == "cpu") {
+            letterbox_cpu(img, size, g, h_in);
+            CUDA_CHECK(cudaMemcpyAsync(in.device, h_in, in.bytes, cudaMemcpyHostToDevice, stream));
+        } else {
+            if (img.rgb.size() > d_src_bytes) {
+                cudaFree(d_src);
+                d_src_bytes = img.rgb.size();
+                CUDA_CHECK(cudaMalloc(&d_src, d_src_bytes));
+            }
+            CUDA_CHECK(cudaMemcpyAsync(d_src, img.rgb.data(), img.rgb.size(), cudaMemcpyHostToDevice, stream));
+            letterbox_gpu(d_src, img.w, img.h, g, size, static_cast<float*>(in.device), stream);
+            CUDA_CHECK(cudaGetLastError());
+            if (n < dump_inputs) {
+                CUDA_CHECK(cudaMemcpyAsync(h_in, in.device, in.bytes, cudaMemcpyDeviceToHost, stream));
+                CUDA_CHECK(cudaStreamSynchronize(stream));
+            }
+        }
         if (n < dump_inputs) {
             std::FILE* df = std::fopen((out_path + ".input_" + std::to_string(id) + ".f32").c_str(), "wb");
             if (!df) fail("cannot write input dump");
             std::fwrite(h_in, 1, in.bytes, df);
             std::fclose(df);
         }
-        CUDA_CHECK(cudaMemcpyAsync(in.device, h_in, in.bytes, cudaMemcpyHostToDevice, stream));
         eng.enqueue(stream);
         CUDA_CHECK(cudaMemcpyAsync(h_out, out.device, out.bytes, cudaMemcpyDeviceToHost, stream));
         CUDA_CHECK(cudaStreamSynchronize(stream));
@@ -100,6 +122,7 @@ int main(int argc, char** argv) {
     }
     std::fclose(of);
     std::fprintf(stderr, "wrote %s (%ld images)\n", out_path.c_str(), n);
+    cudaFree(d_src);
     cudaFreeHost(h_in);
     cudaFreeHost(h_out);
     cudaStreamDestroy(stream);
