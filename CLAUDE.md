@@ -61,7 +61,7 @@ A weekly summary is synced from this file, so keep it accurate and concise.
 **A. Inference pipeline**
 - Baseline: PyTorch YOLO11n on COCO val2017 (5k images): mAP50-95 and latency.
 - ONNX → TensorRT engines: FP32, FP16, INT8 (PTQ with entropy/minmax calibration).
-- C++ inference runtime (TensorRT C++ API) with a hand-written fused CUDA preprocessing kernel (letterbox + normalize + HWC→CHW), and GPU decode/NMS (or EfficientNMS plugin, with the trade-off written down).
+- C++ inference runtime (TensorRT C++ API) with a hand-written fused CUDA preprocessing kernel (letterbox + normalize + HWC→CHW), and CPU decode/NMS. Measure NMS time at the eval threshold (conf 0.001) and a deployment threshold (conf 0.25); if it is on the critical path, overlap it with the next frame's inference (CPU/GPU pipelining) instead of porting it to the GPU (on edge SoCs, branchy post-processing usually runs on the Arm cores next to the accelerator). Write the trade-off down; NMS-free detectors (e.g. YOLOv10) as related work.
 - Nsight Systems: end-to-end pre/infer/post time breakdown.
 
 **B. Architecture analysis**
