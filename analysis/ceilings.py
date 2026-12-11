@@ -10,6 +10,8 @@
     int8_tensor_tops      : INT8 GEMM (torch._int_mm, int32 accumulate)
     kernel_overhead_*_us  : GPU time per tiny kernel, 2000 back to back: launched from Python,
                             and replayed from a CUDA graph (GPU-side floor, no CPU launch cost)
+    kernel_floor_{conv,gemm}_us : GPU time per tiny FP16 conv / GEMM op that does real work, chained
+                            back to back in a CUDA graph (latency floor of a small real kernel)
 
 Each value is the best (max throughput / min overhead) over a few sizes, median over reps,
 timed with CUDA events. Whitepaper specs come from analysis/gpu_specs.csv (with source).
@@ -174,6 +176,27 @@ def main() -> None:
         g.replay()
         ms = time_ms(g.replay, max(5, args.reps // 4), stream)
         results["kernel_overhead_graph_us"] = (ms * 1000 / k, "us", "1 elem x 2000, CUDA graph")
+        # Latency floor of a small kernel that does real work (loads weights, fills the pipeline):
+        # tiny FP16 conv / GEMM, each op consumes the previous output, replayed from a CUDA graph.
+        conv = torch.nn.Conv2d(16, 16, 3, padding=1, bias=False).cuda().half().eval()
+        xc = torch.randn(1, 16, 20, 20, device="cuda", dtype=torch.half)
+        a64 = torch.randn(64, 64, device="cuda", dtype=torch.half)
+        n_op = 500
+        for name, op, x0, size in [("kernel_floor_conv_us", lambda x: conv(x), xc, "1x16x20x20 3x3 conv FP16"),
+                                   ("kernel_floor_gemm_us", lambda x: x @ a64, a64.clone(), "64^3 GEMM FP16")]:
+            with torch.inference_mode():
+                x = x0
+                for _ in range(20):
+                    x = op(x)  # warm up cuDNN / cuBLAS heuristics before capture
+                torch.cuda.synchronize()
+                g2 = torch.cuda.CUDAGraph()
+                with torch.cuda.graph(g2, stream=stream):
+                    x = x0
+                    for _ in range(n_op):
+                        x = op(x)
+                g2.replay()
+                ms = time_ms(g2.replay, max(5, args.reps // 4), stream)
+            results[name] = (ms * 1000 / n_op, "us", f"{size} x {n_op}, CUDA graph, per op")
         prog.update(6)
     st = sampler.stop()
     prog.close()
