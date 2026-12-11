@@ -1,5 +1,21 @@
 # DEVLOG
 
+## 2026-12-11 — Time-boxed check: ModelOpt INT8 PTQ (explicit Q/DQ)
+- Done: separate env `edge-yolo-modelopt` (env/modelopt.yml; nvidia-modelopt 0.49.0, CPU torch) because ModelOpt pins onnx 1.21 and pulls onnxruntime-gpu + cupy-cuda13x, which conflict with the main env. `dump_calib.py` (same 512 train2017 images and letterbox as the TensorRT calibrators) → `quantize_modelopt.py` (Q/DQ ONNX, CPU calibration, 4 cores, ~40 s) → `build_engine.py --calib qdq` (explicit quantization) in the main env. ModelOpt 0.49 INT8 offers only `max` and `entropy` calibration (no percentile).
+- Numbers (RTX 4090, full val2017, same benchmark session; results/modelopt/eval.csv, bench.csv; commit d861a5c):
+  | Variant | mAP50-95 | median µs |
+  |---|---|---|
+  | FP16 | 0.3930 (results/coco_eval.csv, 2663296) | 549.9 |
+  | TensorRT minmax, TensorRT picks precision | 0.3790 (results/coco_eval.csv, 2663296) | 460.7 |
+  | all-INT8 forced (minmax) | 0.3727 | 469.0 / 471.0 (start / end) |
+  | ModelOpt max | 0.3720 | 472.1 |
+  | ModelOpt entropy | **0.3805** | 479.1 |
+- Problems / surprises:
+  - ModelOpt entropy (−1.25 points vs. FP16) lands at about the same point as the best measured mixed config {23 rest, 10, 9} (0.3810, results/mixed, commit 407c742). ModelOpt max ≈ our forced all-INT8. PTQ with either tool stops at about −1.2 points; the < 1 point target needs QAT or a larger FP16 share.
+  - TensorRT's own choice (implicit minmax, no constraints) is the fastest INT8 engine (460.7 µs) at 0.3790: it leaves some layers in FP16 where INT8 does not pay. Forcing every conv/matmul to INT8 is slower and less accurate.
+  - First ModelOpt env attempt pulled the CUDA 13 torch stack into $HOME; pinned CPU torch instead.
+- Next: wrap up Part C (methods A–D on one Pareto plot from measured configs, boundary-aware ILP, verify 1–2 predicted points), then W3.
+
 ## 2026-12-11 — Full-val re-eval of the leave-one-FP16 sweep; first measured mixed configs
 - Done: `scripts/eval_full.sh` re-evaluated the 20 leave-one-FP16 engines + all-INT8 and FP16 references on all 5000 val2017 images; `plot_sensitivity.py` now plots full-val recovery when `eval_full.csv` exists. `scripts/measure_mixed.py` builds configs with chosen groups FP16 (all else INT8), full mAP + run_benchmark, all-INT8 latency re-measured at start/end. Measured four greedy-order prefixes on Aggron (RTX 4090, idle).
 - Numbers (RTX 4090; full val2017):
