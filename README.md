@@ -3,10 +3,14 @@
 A C++/CUDA TensorRT pipeline for YOLO11n on an RTX 4090, built step by step from a naive PyTorch pipeline, with
 every step measured end to end and checked on all 5000 COCO val2017 images:
 
-1. A C++/CUDA runtime and 16-stream batching take the pipeline from 273 to 4,690 frames/s with no accuracy loss.
-2. INT8 post-training quantization adds 25% (5,875 frames/s) for 1.4 mAP points, but at batch 1 INT8 is only 1.20×
-   faster than FP16, 55% of what its math throughput allows.
-3. Nsight Systems traces show why (the GPU is half empty), and batching raises it to 71%.
+- **Sped up YOLO11n end to end 17.2× over a naive PyTorch pipeline with no accuracy loss (273 → 4,690 FPS on an
+  RTX 4090)** via a C++/CUDA TensorRT runtime (fused preprocessing kernel, CUDA graphs, on-GPU output filtering) and
+  16-stream batching.
+- **Reached 21.5× (5,875 FPS) with INT8 post-training quantization at −1.4 mAP**, choosing min-max over entropy
+  calibration (−6.6 mAP); yet at batch 1, INT8 ran only 1.20× faster than FP16, 55% of the measured 2.17× math ratio.
+- **Raised that to 71% (1.54×) by batching**: a per-layer roofline showed layers running 4–6× above their bound at
+  batch 1, and Nsight Systems traces showed why: convolutions kept only about half of the 128 SMs busy; batching to 32
+  filled 90%, at 3 ms latency per batch.
 
 Every number links to a CSV in [`results/`](results/) and the commit that produced it; [`DEVLOG.md`](DEVLOG.md) has
 the full log.
