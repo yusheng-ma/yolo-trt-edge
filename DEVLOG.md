@@ -1,5 +1,19 @@
 # DEVLOG
 
+## 2026-12-11 — W3-6 (part 2): RTX 3090 predicted before measuring; what-if studies
+- Done: measured RTX 3090 ceilings (`analysis/ceilings.py` on the 3090 node), then committed the model's 3090 prediction (results/perf_model/prediction_before_measuring_rtx3090.csv, commit c821f26) before any CUDA-graph YOLO run on that GPU. Model inputs: 3090 microbenchmarks + the RTX 4090 engine structure; no YOLO latency. (A W1 plain-launch 3090 number existed: 800.8 µs FP16 batch 1, results/benchmark.csv, 5b70fec.) Then built 3090 engines (FP16 / INT8 minmax with the same calibration cache, batch 1/4/16/32) and ran `bench_graph.py`. `analysis/what_if.py`: one hardware parameter at a time with M4.
+- Numbers:
+  - 3090 ceilings (results/ceilings.csv, 94e8506): DRAM read 887 GB/s, FP16 tensor (FP16 acc) 141 TFLOPS, INT8 273 TOPS, tiny real GEMM kernel 1.77 µs (4090: 1.58), empty kernel 0.96 µs (4090: 0.77). The 6 MiB L2 copy test measures launch latency (581 GB/s < DRAM), so the model floors L2 bandwidth at DRAM's.
+  - 3090 measured, CUDA graph (results/graph/bench.csv, rows of 24f15ee): FP16 630.8 / 1358.8 / 4385.8 / 8409.1 µs, INT8 526.0 / 1039.4 / 3026.9 / 5601.3 µs at batch 1/4/16/32. CUDA graph saves 159–270 µs vs. plain launches.
+  - Pre-registered M4 error (results/perf_model/predictions_rtx3090.csv, 456e2e8): FP16 −5.0% / −14.6% / −19.3% / −19.9%, INT8 −14.7% / −24.0% / −26.6% / −26.2%. Classic roofline M0: −68% / −77% at batch 1.
+  - 3090-over-4090 slowdown, measured vs. predicted (ratios of the CSV values above): FP16 1.49 vs. 1.61 (b1), 1.87 vs. 1.83 (b32); INT8 1.52 vs. 1.49 (b1), 1.93 vs. 1.83 (b32). The cross-GPU ratio is predicted within 8% at batch 1 and 32 (b4/b16: up to 16%).
+  - What-if, M4 on the 4090 (results/perf_model/what_if.csv, what_if.png, 24f15ee): half per-kernel cost (fusion) −37% FP16 / −42% INT8 at batch 1, −4% / −6% at batch 32; half bandwidth +15% / +12% at batch 1, +81% / +80% at batch 32; 2x INT8 math −2% (batch 1) / −4% (batch 32) for INT8; 2x all math ≤ −6%.
+- Problems / surprises:
+  - The model transfers to another GPU about as well as it fits the one it was built on (batch-1 error −5% / −15% on the 3090 vs. −12% / −13% on the 4090), with the 4090 engine structure as a stand-in for the 3090's own kernels.
+  - Same systematic under-prediction at larger batch on both GPUs: the work term is too optimistic (conv tactics below GEMM peak, L2 behaviour); not separated yet.
+  - What-if: for batch-1 edge inference the lever is fewer / cheaper kernels, not more TOPS; bandwidth only matters once the batch is large.
+- Next: W3 is done; W4 (README, visualization, write-up).
+
 ## 2026-12-11 — GPU filter: threshold on the GPU, download only the candidates
 - Done: `cpp/src/gpu_filter.cu`: after the network, one thread per score of the class-major head output keeps (anchor, class) pairs above the threshold in a compact list (atomic counter, double-buffered per frame slot); the host downloads the count plus up to 1024 candidates (32 KB) with every frame and the rest only if there are more. NMS stays on the CPU (`nms_candidates`); candidates are sorted by (score, class, anchor) on both paths, so CPU scan and GPU filter give identical detections. `edge_infer --post gpu`, `bench_pipeline --post cpu|gpu`, `eval_cpp.sh` takes `EDGE_INFER_ARGS`.
 - Numbers (RTX 4090; commit 18e2186):
