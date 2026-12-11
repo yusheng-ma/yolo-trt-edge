@@ -221,6 +221,7 @@ def main() -> None:
     if not args.no_plot:
         png = save_plot(lat, variant, gpu, gtag, args.iters, batch)
 
+    args.csv = args.csv.resolve()
     args.csv.parent.mkdir(parents=True, exist_ok=True)
     new = not args.csv.exists()
     with args.csv.open("a", newline="") as f:
