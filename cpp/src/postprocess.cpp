@@ -22,12 +22,16 @@ float iou(const Cand& a, const Cand& b) {
 
 std::vector<Detection> postprocess(const float* pred, int nc, int na, const Letterbox& g, int ow, int oh,
                                    const PostprocessParams& p) {
+    // The head output is class-major (one row of na scores per class): scan each row contiguously
+    // (an anchor-major loop strides na * 4 bytes per read and defeats the cache). Same candidates.
     std::vector<Cand> c;
-    for (int a = 0; a < na; ++a) {
-        const float cx = pred[0 * na + a], cy = pred[1 * na + a], w = pred[2 * na + a], h = pred[3 * na + a];
-        for (int k = 0; k < nc; ++k) {
-            const float s = pred[(4 + k) * na + a];
-            if (s > p.conf) c.push_back({cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2, s, k});
+    for (int k = 0; k < nc; ++k) {
+        const float* row = pred + static_cast<size_t>(4 + k) * na;
+        for (int a = 0; a < na; ++a) {
+            if (row[a] > p.conf) {
+                const float cx = pred[a], cy = pred[na + a], w = pred[2 * na + a], h = pred[3 * na + a];
+                c.push_back({cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2, row[a], k});
+            }
         }
     }
     // score-descending order (stable, like a sort of the candidates by score); keep the top max_nms
