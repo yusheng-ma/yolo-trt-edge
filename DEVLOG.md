@@ -1,5 +1,14 @@
 # DEVLOG
 
+## 2026-12-11 — Naive end-to-end baseline; SM fill vs. batch (Nsight Systems)
+- Done: `bench_e2e.py --naive`: the same Python pipeline with PyTorch FP32 eager (TF32 off) instead of TensorRT, as the end-to-end starting point. `trace_kernels.py` on FP16 / INT8 minmax engines at batch 1/4/16/32; `analysis/plot_sm_fill.py`: per batch, the time-weighted share of SMs with a thread block during conv kernels (one resident block per SM assumed) and GPU busy %, next to the INT8/FP16 speedup.
+- Numbers (RTX 4090):
+  - Naive baseline, per frame, 500 images (results/e2e/stages.csv, commit f751cf0): JPEG decode 1519, letterbox 796, upload 399, PyTorch FP32 network 2087, decode + NMS at conf 0.25 382 µs (mean). Without decode: 3663 µs per frame (sum of means, 273 frames/s by division). mAP of the PyTorch FP32 model: 0.3930 (results/coco_eval.csv @ 9a1e585).
+  - SM fill (results/nsys/sm_fill.csv, sm_fill.png; traces results/nsys/*_kernels.csv @ f751cf0; figure 4687d88): FP16 / INT8 48% / 54% at batch 1 → 73 / 78% (b4) → 86 / 85% (b16) → 92 / 90% (b32); conv kernels with at least one full wave 14% / 8% → 67% / 70%; GPU busy 80% → 97%. INT8/FP16 speedup (results/batch/bench.csv, latency ratio) 1.20 → 1.24 → 1.42 → 1.54x = 55% → 57% → 66% → 71% of the measured INT8/FP16 GEMM ratio (2.17x, latest results/ceilings.csv run; 2.13x in the first run).
+- Problems / surprises:
+  - The batch-1 traces were re-run and overwrote results/nsys/yolo11n_640_{fp16,int8_minmax}_rtx4090_kernels.csv (same kernel count; perf-model outputs already committed used the earlier traces @ 37bbdc4).
+- Next: batched C++ pipeline (N camera streams per batch) for the end-to-end table.
+
 ## 2026-12-11 — ILP mixed precision end to end; README condensed
 - Done: ran the ILP-chosen mixed engine ({23 rest, 10, 9} in FP16, rest INT8) through the C++ runtime (mAP with the GPU filter, `bench_pipeline.py`). README: mAP column in the end-to-end table, mixed row added, whole README condensed to overview tables + findings + one short section per technique.
 - Numbers (RTX 4090; commit b8af200): C++ mAP 0.3800 (results/cpp/eval.csv; the Python path measured 0.3810 for the same engine, results/mixed/eval.csv @ 407c742); raw frames, GPU filter, serial 2038 fps at 490.6 µs, overlapped 2290 fps at 872 µs latency (results/pipeline/pipeline_post.csv).

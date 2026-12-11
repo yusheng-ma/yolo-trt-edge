@@ -1,0 +1,189 @@
+seq,layer,kernel,grid,block,ctas,threads_per_block,regs_per_thread,static_smem_b,dynamic_smem_b,start_us,duration_us,gap_before_us
+0,Reformatting CopyNode for Input Tensor 0 to /model.0/conv/Conv,permutationKernelPLC3,1x1600x16,128x1x1,25600,128,28,5120,0,0.000,136.609,
+1,/model.0/conv/Conv,sm80_xmma_fprop_implicit_gemm__1...,1x12800x1,128x1x1,12800,128,72,0,4096,137.249,90.369,0.640
+2,"PWN(PWN(/model.0/act/Sigmoid), PWN(/model.0/act/Mul))",generatedNativePointwise,6400x1x1,128x1x1,6400,128,28,2,0,228.226,111.106,0.608
+3,"/model.1/conv/Conv + PWN(PWN(/model.1/act/Sigmoid), PWN(/model.1/act/Mul))",sm80_xmma_fprop_implicit_gemm__2...,1x3200x1,128x1x1,3200,128,110,0,40960,339.940,93.377,0.608
+4,"/model.2/cv1/conv/Conv + PWN(PWN(/model.2/cv1/act/Sigmoid), PWN(/model.2/cv1/act/Mul))",sm80_xmma_fprop_implicit_gemm__3...,1x3200x1,128x1x1,3200,128,90,0,40960,433.893,25.664,0.576
+5,"Reformatting CopyNode for Output Tensor 0 to /model.2/cv1/conv/Conv + PWN(PWN(/model.2/cv1/act/Sigmoid), PWN(/model.2/cv1/act/Mul))",nhwcTonchw,400x1x16,16x32x1,6400,512,17,4352,0,460.293,15.713,0.736
+6,/model.2/Split_1,permutationKernelPLC3,1x200x16,128x1x1,3200,128,40,8704,0,476.646,10.080,0.640
+7,"/model.2/m.0/cv1/conv/Conv + PWN(PWN(/model.2/m.0/cv1/act/Sigmoid), PWN(/model.2/m.0/cv1/act/Mul))",sm80_xmma_fprop_implicit_gemm__4...,1x3200x1,128x1x1,3200,128,94,0,4096,487.462,20.576,0.736
+8,"/model.2/m.0/cv1/conv/Conv + PWN(PWN(/model.2/m.0/cv1/act/Sigmoid), PWN(/model.2/m.0/cv1/act/Mul))",generatedNativePointwise,3200x1x1,128x1x1,3200,128,28,2,0,508.774,7.648,0.736
+9,"/model.2/m.0/cv2/conv/Conv + PWN(PWN(PWN(/model.2/m.0/cv2/act/Sigmoid), PWN(/model.2/m.0/cv2/act/Mul)), PWN(/model.2/m.0/Add))",sm80_xmma_fprop_implicit_gemm__1...,1x3200x1,128x1x1,3200,128,72,0,4096,517.126,14.496,0.704
+10,"/model.2/m.0/cv2/conv/Conv + PWN(PWN(PWN(/model.2/m.0/cv2/act/Sigmoid), PWN(/model.2/m.0/cv2/act/Mul)), PWN(/model.2/m.0/Add))",generatedNativePointwise,6400x1x1,128x1x1,6400,128,31,4,0,532.262,20.064,0.640
+11,/model.2/Split_output_0 copy,permutationKernelPLC3,1x200x16,128x1x1,3200,128,40,8704,0,552.966,26.017,0.640
+12,/model.2/Split_output_1 copy,permutationKernelPLC3,1x12800x1,128x1x1,12800,128,40,4224,0,579.655,27.040,0.672
+13,/model.2/m.0/Add_output_0 copy,permutationKernelPLC3,1x12800x1,128x1x1,12800,128,40,4224,0,607.335,28.000,0.640
+14,"/model.2/cv2/conv/Conv + PWN(PWN(/model.2/cv2/act/Sigmoid), PWN(/model.2/cv2/act/Mul))",sm80_xmma_fprop_implicit_gemm__5...,1x3200x1,128x1x1,3200,128,146,0,73728,635.943,73.729,0.608
+15,"/model.3/conv/Conv + PWN(PWN(/model.3/act/Sigmoid), PWN(/model.3/act/Mul))",sm80_xmma_fprop_implicit_gemm__6...,1x400x1,128x1x1,400,128,208,0,61440,710.280,67.009,0.608
+16,"/model.4/cv1/conv/Conv + PWN(PWN(/model.4/cv1/act/Sigmoid), PWN(/model.4/cv1/act/Mul))",sm80_xmma_fprop_implicit_gemm__3...,2x800x1,128x1x1,1600,128,90,0,40960,777.993,17.120,0.704
+17,/model.4/Split_4,permutationKernelPLC3,1x3200x1,128x1x1,3200,128,40,4224,0,795.849,5.665,0.736
+18,"/model.4/m.0/cv1/conv/Conv + PWN(PWN(/model.4/m.0/cv1/act/Sigmoid), PWN(/model.4/m.0/cv1/act/Mul))",sm80_xmma_fprop_implicit_gemm__7...,1x800x1,128x1x1,800,128,96,0,4096,802.122,11.392,0.608
+19,"/model.4/m.0/cv1/conv/Conv + PWN(PWN(/model.4/m.0/cv1/act/Sigmoid), PWN(/model.4/m.0/cv1/act/Mul))",generatedNativePointwise,1600x1x1,128x1x1,1600,128,28,2,0,814.122,4.544,0.608
+20,"/model.4/m.0/cv2/conv/Conv + PWN(PWN(PWN(/model.4/m.0/cv2/act/Sigmoid), PWN(/model.4/m.0/cv2/act/Mul)), PWN(/model.4/m.0/Add))",sm80_xmma_fprop_implicit_gemm__8...,1x800x1,128x1x1,800,128,110,0,4096,819.370,10.336,0.704
+21,"/model.4/m.0/cv2/conv/Conv + PWN(PWN(PWN(/model.4/m.0/cv2/act/Sigmoid), PWN(/model.4/m.0/cv2/act/Mul)), PWN(/model.4/m.0/Add))",generatedNativePointwise,3200x1x1,128x1x1,3200,128,31,4,0,830.314,10.528,0.608
+22,/model.4/Split_output_0 copy,permutationKernelPLC3,1x3200x1,128x1x1,3200,128,40,4224,0,841.578,5.536,0.736
+23,/model.4/Split_output_1 copy,permutationKernelPLC3,1x3200x1,128x1x1,3200,128,40,4224,0,847.722,5.440,0.608
+24,/model.4/m.0/Add_output_0 copy,permutationKernelPLC3,1x3200x1,128x1x1,3200,128,40,4224,0,853.834,5.472,0.672
+25,"/model.4/cv2/conv/Conv + PWN(PWN(/model.4/cv2/act/Sigmoid), PWN(/model.4/cv2/act/Mul))",sm80_xmma_fprop_implicit_gemm__9...,1x400x1,256x1x1,400,256,208,0,73728,859.978,31.969,0.672
+26,"/model.5/conv/Conv + PWN(PWN(/model.5/act/Sigmoid), PWN(/model.5/act/Mul))",sm80_xmma_fprop_implicit_gemm__10...,1x100x1,256x1x1,100,256,208,0,73728,892.651,38.080,0.704
+27,"/model.6/cv1/conv/Conv + PWN(PWN(/model.6/cv1/act/Sigmoid), PWN(/model.6/cv1/act/Mul))",sm80_xmma_fprop_implicit_gemm__11...,1x100x1,256x1x1,100,256,202,0,73728,931.435,10.624,0.704
+28,/model.6/m.0/cv1/conv/Conv || /model.6/m.0/cv2/conv/Conv,sm75_xmma_fprop_implicit_gemm__12...,1x200x1,128x1x1,200,128,109,0,12288,942.763,6.176,0.704
+29,"PWN(PWN(/model.6/m.0/cv1/act/Sigmoid), PWN(/model.6/m.0/cv1/act/Mul))",generatedNativePointwise,1600x1x1,128x1x1,1600,128,18,2,0,949.611,2.848,0.672
+30,"/model.6/m.0/m/m.0/cv1/conv/Conv + PWN(PWN(/model.6/m.0/m/m.0/cv1/act/Sigmoid), PWN(/model.6/m.0/m/m.0/cv1/act/Mul))",sm80_xmma_fprop_implicit_gemm__13...,1x100x1,128x1x1,100,128,158,0,73728,953.163,8.896,0.704
+31,"/model.6/m.0/m/m.0/cv2/conv/Conv + PWN(PWN(PWN(/model.6/m.0/m/m.0/cv2/act/Sigmoid), PWN(/model.6/m.0/m/m.0/cv2/act/Mul)), PWN(/model.6/m.0/m/m.0/Add))",sm80_xmma_fprop_implicit_gemm__14...,1x100x1,128x1x1,100,128,147,0,73728,962.731,9.089,0.672
+32,"/model.6/m.0/m/m.1/cv1/conv/Conv + PWN(PWN(/model.6/m.0/m/m.1/cv1/act/Sigmoid), PWN(/model.6/m.0/m/m.1/cv1/act/Mul))",sm80_xmma_fprop_implicit_gemm__13...,1x100x1,128x1x1,100,128,158,0,73728,972.428,8.448,0.608
+33,"/model.6/m.0/m/m.1/cv2/conv/Conv + PWN(PWN(PWN(/model.6/m.0/m/m.1/cv2/act/Sigmoid), PWN(/model.6/m.0/m/m.1/cv2/act/Mul)), PWN(/model.6/m.0/m/m.1/Add))",sm80_xmma_fprop_implicit_gemm__14...,1x100x1,128x1x1,100,128,147,0,73728,981.516,7.680,0.640
+34,"PWN(PWN(/model.6/m.0/cv2/act/Sigmoid), PWN(/model.6/m.0/cv2/act/Mul))",generatedNativePointwise,1600x1x1,128x1x1,1600,128,18,2,0,989.836,2.880,0.640
+35,/model.6/m.0/m/m.1/Add_output_0 copy,permutationKernelPLC3,1x800x1,128x1x1,800,128,40,4224,0,993.324,2.656,0.608
+36,"/model.6/m.0/cv3/conv/Conv + PWN(PWN(/model.6/m.0/cv3/act/Sigmoid), PWN(/model.6/m.0/cv3/act/Mul))",sm80_xmma_fprop_implicit_gemm__15...,1x100x1,128x1x1,100,128,208,0,61440,996.588,6.816,0.608
+37,/model.6/Split_output_0 copy,permutationKernelPLC3,2x800x1,128x1x1,1600,128,40,4224,0,1004.108,3.776,0.704
+38,/model.6/Split_output_1 copy,permutationKernelPLC3,2x800x1,128x1x1,1600,128,40,4224,0,1008.588,3.712,0.704
+39,"/model.6/cv2/conv/Conv + PWN(PWN(/model.6/cv2/act/Sigmoid), PWN(/model.6/cv2/act/Mul))",sm80_xmma_fprop_implicit_gemm__9...,1x100x1,256x1x1,100,256,208,0,73728,1012.940,11.808,0.640
+40,"/model.7/conv/Conv + PWN(PWN(/model.7/act/Sigmoid), PWN(/model.7/act/Mul))",sm80_xmma_fprop_implicit_gemm__16...,2x50x1,128x1x1,100,128,208,0,65536,1025.484,21.857,0.736
+41,"/model.8/cv1/conv/Conv + PWN(PWN(/model.8/cv1/act/Sigmoid), PWN(/model.8/cv1/act/Mul))",sm80_xmma_fprop_implicit_gemm__17...,2x50x1,128x1x1,100,128,202,0,65536,1047.981,8.864,0.640
+42,/model.8/m.0/cv1/conv/Conv || /model.8/m.0/cv2/conv/Conv,sm80_xmma_gemm_f16f16_f16f16_f_18...,50x2x1,128x1x1,100,128,110,0,61440,1057.453,4.480,0.608
+43,"PWN(PWN(/model.8/m.0/cv1/act/Sigmoid), PWN(/model.8/m.0/cv1/act/Mul))",generatedNativePointwise,400x1x1,128x1x1,400,128,27,2,0,1062.573,1.792,0.640
+44,"/model.8/m.0/m/m.0/cv1/conv/Conv + PWN(PWN(/model.8/m.0/m/m.0/cv1/act/Sigmoid), PWN(/model.8/m.0/m/m.0/cv1/act/Mul))",sm80_xmma_fprop_implicit_gemm__19...,1x100x1,128x1x1,100,128,114,0,65536,1065.069,6.720,0.704
+45,"/model.8/m.0/m/m.0/cv2/conv/Conv + PWN(PWN(PWN(/model.8/m.0/m/m.0/cv2/act/Sigmoid), PWN(/model.8/m.0/m/m.0/cv2/act/Mul)), PWN(/model.8/m.0/m/m.0/Add))",sm80_xmma_fprop_implicit_gemm__20...,1x100x1,128x1x1,100,128,96,0,65536,1072.429,7.360,0.640
+46,"/model.8/m.0/m/m.1/cv1/conv/Conv + PWN(PWN(/model.8/m.0/m/m.1/cv1/act/Sigmoid), PWN(/model.8/m.0/m/m.1/cv1/act/Mul))",sm80_xmma_fprop_implicit_gemm__19...,1x100x1,128x1x1,100,128,114,0,65536,1080.397,6.944,0.608
+47,"/model.8/m.0/m/m.1/cv2/conv/Conv + PWN(PWN(PWN(/model.8/m.0/m/m.1/cv2/act/Sigmoid), PWN(/model.8/m.0/m/m.1/cv2/act/Mul)), PWN(/model.8/m.0/m/m.1/Add))",sm80_xmma_fprop_implicit_gemm__20...,1x100x1,128x1x1,100,128,96,0,65536,1087.981,6.528,0.640
+48,"PWN(PWN(/model.8/m.0/cv2/act/Sigmoid), PWN(/model.8/m.0/cv2/act/Mul))",generatedNativePointwise,400x1x1,128x1x1,400,128,27,2,0,1095.245,1.760,0.736
+49,/model.8/m.0/m/m.1/Add_output_0 copy,copyPackedKernel,3200x1x1,128x1x1,3200,128,16,0,0,1097.677,3.072,0.672
+50,"/model.8/m.0/cv3/conv/Conv + PWN(PWN(/model.8/m.0/cv3/act/Sigmoid), PWN(/model.8/m.0/cv3/act/Mul))",sm80_xmma_fprop_implicit_gemm__21...,2x50x1,128x1x1,100,128,136,0,61440,1101.357,5.440,0.608
+51,/model.8/Split_output_0 copy,permutationKernelPLC3,4x200x1,128x1x1,800,128,40,4224,0,1107.469,2.656,0.672
+52,/model.8/Split_output_1 copy,permutationKernelPLC3,4x200x1,128x1x1,800,128,40,4224,0,1110.829,2.528,0.704
+53,"/model.8/cv2/conv/Conv + PWN(PWN(/model.8/cv2/act/Sigmoid), PWN(/model.8/cv2/act/Mul))",sm80_xmma_fprop_implicit_gemm__22...,2x50x1,128x1x1,100,128,208,0,65536,1114.061,10.816,0.704
+54,"/model.9/cv1/conv/Conv + PWN(PWN(/model.9/cv1/act/Sigmoid), PWN(/model.9/cv1/act/Mul))",sm80_xmma_fprop_implicit_gemm__23...,2x50x1,128x1x1,100,128,129,0,61440,1125.485,6.305,0.608
+55,/model.9/m/MaxPool,sm50_xmma_pooling_coalescedC_N_24...,100x16x1,128x1x1,1600,128,39,0,0,1132.494,5.888,0.704
+56,/model.9/m_1/MaxPool,sm50_xmma_pooling_coalescedC_N_24...,100x16x1,128x1x1,1600,128,39,0,0,1138.990,5.792,0.608
+57,/model.9/m_2/MaxPool,sm50_xmma_pooling_coalescedC_N_24...,100x16x1,128x1x1,1600,128,39,0,0,1145.486,5.792,0.704
+58,/model.9/cv1/act/Mul_output_0 copy,permutationKernelPLC3,4x200x1,128x1x1,800,128,40,4224,0,1152.014,2.656,0.736
+59,/model.9/m/MaxPool_output_0 copy,copyPackedKernel,6400x1x1,128x1x1,6400,128,16,0,0,1155.374,4.640,0.704
+60,/model.9/m_1/MaxPool_output_0 copy,permutationKernelPLC3,4x200x1,128x1x1,800,128,40,4224,0,1160.718,2.496,0.704
+61,"/model.9/cv2/conv/Conv + PWN(PWN(/model.9/cv2/act/Sigmoid), PWN(/model.9/cv2/act/Mul))",sm80_xmma_fprop_implicit_gemm__17...,2x50x1,128x1x1,100,128,202,0,65536,1163.822,12.128,0.608
+62,"/model.10/cv1/conv/Conv + PWN(PWN(/model.10/cv1/act/Sigmoid), PWN(/model.10/cv1/act/Mul))",sm80_xmma_fprop_implicit_gemm__17...,2x50x1,128x1x1,100,128,202,0,65536,1176.558,8.320,0.608
+63,/model.10/Split_13,permutationKernelPLC3,4x200x1,128x1x1,800,128,40,4224,0,1185.614,2.560,0.736
+64,/model.10/m/m.0/attn/qkv/conv/Conv,sm80_xmma_gemm_f16f16_f16f16_f_25...,25x4x1,128x1x1,100,128,180,0,61440,1188.846,5.792,0.672
+65,Reformatting CopyNode for Input Tensor 0 to /model.10/m/m.0/attn/Reshape,nhwcTonchw,7x4x16,32x32x1,448,1024,17,8448,0,1195.374,3.904,0.736
+66,/model.10/m/m.0/attn/Split_18,copyVectorizedKernel,1600x1x1,128x1x1,1600,128,16,0,0,1199.982,1.920,0.704
+67,/model.10/m/m.0/attn/pe/conv/Conv,sm50_xmma_fprop_conv2d_c1_k1_f_26...,1x32x16,32x8x1,512,256,48,17088,0,1202.542,4.640,0.640
+68,__myl_MoveSlicSlic_myl74_0,__myl_MoveSlicSlic_0xa0468b211_27...,1600x1x1,256x1x1,1600,256,16,0,0,1207.822,2.177,0.640
+69,__myl_Tran_myl74_1,__myl_Tran_0x0732c3924e99d3b84_28...,224x1x1,256x1x1,224,256,22,4160,0,1210.671,1.472,0.672
+70,/model.10/m/m.0/attn/MatMul_myl74_2,trt_ampere_h16816gemm_128x64_l_29...,4x7x32,64x1x1,896,64,149,24576,0,1212.847,8.608,0.704
+71,__myl_MaxrSubExpSum_myl74_3,__myl_MaxrSubExpSum_0xa6d29b07_30...,3200x1x1,32x4x1,3200,128,23,0,64,1222.095,8.320,0.640
+72,__myl_DivMulTran_myl74_4,__myl_DivMulTran_0x032ddb7b3ad_31...,2912x1x1,256x1x1,2912,256,40,4160,0,1231.119,10.976,0.704
+73,/model.10/m/m.0/attn/MatMul_1_myl74_5,trt_ampere_h16816gemm_128x64_l_32...,4x1x32,128x1x1,128,128,118,49152,24576,1242.767,6.368,0.672
+74,__myl_Add_myl74_6,__myl_Add_0xb759ebd3a3f2bde4b8_33...,800x1x1,256x1x1,800,256,20,0,0,1249.839,1.952,0.704
+75,Reformatting CopyNode for Input Tensor 0 to /model.10/m/m.0/attn/proj/conv/Conv + /model.10/m/m.0/Add,nchwTonhwc,7x2x16,32x32x1,224,1024,25,8448,0,1252.367,2.944,0.576
+76,/model.10/m/m.0/attn/proj/conv/Conv + /model.10/m/m.0/Add,sm80_xmma_gemm_f16f16_f16f16_f_34...,100x1x1,128x1x1,100,128,110,0,61440,1256.015,4.864,0.704
+77,"/model.10/m/m.0/ffn/ffn.0/conv/Conv + PWN(PWN(/model.10/m/m.0/ffn/ffn.0/act/Sigmoid), PWN(/model.10/m/m.0/ffn/ffn.0/act/Mul))",sm80_xmma_fprop_implicit_gemm__35...,4x25x1,128x1x1,100,128,202,0,61440,1261.583,7.328,0.704
+78,/model.10/m/m.0/ffn/ffn.1/conv/Conv + /model.10/m/m.0/Add_1,trt_ampere_h16816gemm_128x64_l_36...,1x100x1,128x1x1,100,128,106,49152,24576,1269.519,5.632,0.608
+79,/model.10/Split_output_0 copy,permutationKernelPLC3,4x200x1,128x1x1,800,128,40,4224,0,1275.887,2.656,0.736
+80,/model.10/m/m.0/Add_1_output_0 copy,permutationKernelPLC3,4x200x1,128x1x1,800,128,40,4224,0,1279.247,2.528,0.704
+81,"/model.10/cv2/conv/Conv + PWN(PWN(/model.10/cv2/act/Sigmoid), PWN(/model.10/cv2/act/Mul))",sm80_xmma_fprop_implicit_gemm__17...,2x50x1,128x1x1,100,128,202,0,65536,1282.479,8.993,0.704
+82,/model.11/Resize,ResizeVectorizedH2x4NearestKer_37...,400x16x1,128x1x1,6400,128,16,0,0,1292.176,6.624,0.704
+83,/model.11/Resize_output_0 copy,permutationKernelPLC3,8x800x1,128x1x1,6400,128,40,4224,0,1299.472,9.120,0.672
+84,"/model.13/cv1/conv/Conv + PWN(PWN(/model.13/cv1/act/Sigmoid), PWN(/model.13/cv1/act/Mul))",sm80_xmma_fprop_implicit_gemm__11...,1x100x1,256x1x1,100,256,202,0,73728,1309.200,17.376,0.608
+85,/model.13/Split_25,permutationKernelPLC3,2x800x1,128x1x1,1600,128,40,4224,0,1327.280,4.032,0.704
+86,"/model.13/m.0/cv1/conv/Conv + PWN(PWN(/model.13/m.0/cv1/act/Sigmoid), PWN(/model.13/m.0/cv1/act/Mul))",sm80_xmma_fprop_implicit_gemm__13...,1x100x1,128x1x1,100,128,158,0,73728,1331.984,11.744,0.672
+87,"/model.13/m.0/cv2/conv/Conv + PWN(PWN(PWN(/model.13/m.0/cv2/act/Sigmoid), PWN(/model.13/m.0/cv2/act/Mul)), PWN(/model.13/m.0/Add))",sm80_xmma_fprop_implicit_gemm__38...,1x100x1,128x1x1,100,128,246,0,61440,1344.464,10.976,0.736
+88,/model.13/Split_output_0 copy,permutationKernelPLC3,2x800x1,128x1x1,1600,128,40,4224,0,1356.144,4.096,0.704
+89,/model.13/Split_output_1 copy,permutationKernelPLC3,2x800x1,128x1x1,1600,128,40,4224,0,1360.976,3.808,0.736
+90,/model.13/m.0/Add_output_0 copy,permutationKernelPLC3,2x800x1,128x1x1,1600,128,40,4224,0,1365.456,3.808,0.672
+91,"/model.13/cv2/conv/Conv + PWN(PWN(/model.13/cv2/act/Sigmoid), PWN(/model.13/cv2/act/Mul))",sm80_xmma_fprop_implicit_gemm__11...,1x100x1,256x1x1,100,256,202,0,73728,1369.872,11.521,0.608
+92,/model.14/Resize,ResizeVectorizedH2x4NearestKer_37...,800x16x1,128x1x1,12800,128,16,0,0,1382.065,12.672,0.672
+93,/model.14/Resize_output_0 copy,permutationKernelPLC3,4x3200x1,128x1x1,12800,128,40,4224,0,1395.313,21.472,0.576
+94,"/model.16/cv1/conv/Conv + PWN(PWN(/model.16/cv1/act/Sigmoid), PWN(/model.16/cv1/act/Mul))",sm80_xmma_fprop_implicit_gemm__35...,1x400x1,128x1x1,400,128,202,0,61440,1417.425,55.009,0.640
+95,/model.16/Split_28,permutationKernelPLC3,1x3200x1,128x1x1,3200,128,40,4224,0,1473.202,6.336,0.768
+96,"/model.16/m.0/cv1/conv/Conv + PWN(PWN(/model.16/m.0/cv1/act/Sigmoid), PWN(/model.16/m.0/cv1/act/Mul))",sm80_xmma_fprop_implicit_gemm__7...,1x800x1,128x1x1,800,128,96,0,4096,1480.210,13.984,0.672
+97,"/model.16/m.0/cv1/conv/Conv + PWN(PWN(/model.16/m.0/cv1/act/Sigmoid), PWN(/model.16/m.0/cv1/act/Mul))",generatedNativePointwise,1600x1x1,128x1x1,1600,128,28,2,0,1494.802,4.416,0.608
+98,"/model.16/m.0/cv2/conv/Conv + PWN(PWN(PWN(/model.16/m.0/cv2/act/Sigmoid), PWN(/model.16/m.0/cv2/act/Mul)), PWN(/model.16/m.0/Add))",sm80_xmma_fprop_implicit_gemm__8...,1x800x1,128x1x1,800,128,110,0,4096,1499.954,10.560,0.736
+99,"/model.16/m.0/cv2/conv/Conv + PWN(PWN(PWN(/model.16/m.0/cv2/act/Sigmoid), PWN(/model.16/m.0/cv2/act/Mul)), PWN(/model.16/m.0/Add))",generatedNativePointwise,3200x1x1,128x1x1,3200,128,31,4,0,1511.218,10.624,0.704
+100,/model.16/Split_output_0 copy,permutationKernelPLC3,1x3200x1,128x1x1,3200,128,40,4224,0,1522.546,5.536,0.704
+101,/model.16/Split_output_1 copy,permutationKernelPLC3,1x3200x1,128x1x1,3200,128,40,4224,0,1528.690,5.504,0.608
+102,/model.16/m.0/Add_output_0 copy,permutationKernelPLC3,1x3200x1,128x1x1,3200,128,40,4224,0,1534.866,5.505,0.672
+103,"/model.16/cv2/conv/Conv + PWN(PWN(/model.16/cv2/act/Sigmoid), PWN(/model.16/cv2/act/Mul))",sm80_xmma_fprop_implicit_gemm__3...,2x800x1,128x1x1,1600,128,90,0,40960,1541.139,21.056,0.768
+104,"/model.17/conv/Conv + PWN(PWN(/model.17/act/Sigmoid), PWN(/model.17/act/Mul))",sm80_xmma_fprop_implicit_gemm__6...,1x100x1,128x1x1,100,128,208,0,61440,1562.931,14.112,0.736
+105,/model.13/cv2/act/Mul_output_0 copy,permutationKernelPLC3,4x800x1,128x1x1,3200,128,40,4224,0,1577.747,9.376,0.704
+106,"/model.19/cv1/conv/Conv + PWN(PWN(/model.19/cv1/act/Sigmoid), PWN(/model.19/cv1/act/Mul))",sm80_xmma_fprop_implicit_gemm__11...,1x100x1,256x1x1,100,256,202,0,73728,1587.859,11.520,0.736
+107,/model.19/Split_31,permutationKernelPLC3,2x800x1,128x1x1,1600,128,40,4224,0,1600.051,4.032,0.672
+108,"/model.19/m.0/cv1/conv/Conv + PWN(PWN(/model.19/m.0/cv1/act/Sigmoid), PWN(/model.19/m.0/cv1/act/Mul))",sm80_xmma_fprop_implicit_gemm__13...,1x100x1,128x1x1,100,128,158,0,73728,1604.787,12.769,0.704
+109,"/model.19/m.0/cv2/conv/Conv + PWN(PWN(PWN(/model.19/m.0/cv2/act/Sigmoid), PWN(/model.19/m.0/cv2/act/Mul)), PWN(/model.19/m.0/Add))",sm80_xmma_fprop_implicit_gemm__38...,1x100x1,128x1x1,100,128,246,0,61440,1618.132,10.048,0.576
+110,/model.19/Split_output_0 copy,permutationKernelPLC3,2x800x1,128x1x1,1600,128,40,4224,0,1628.820,4.096,0.640
+111,/model.19/Split_output_1 copy,permutationKernelPLC3,2x800x1,128x1x1,1600,128,40,4224,0,1633.524,3.776,0.608
+112,/model.19/m.0/Add_output_0 copy,permutationKernelPLC3,2x800x1,128x1x1,1600,128,40,4224,0,1637.972,3.776,0.672
+113,"/model.19/cv2/conv/Conv + PWN(PWN(/model.19/cv2/act/Sigmoid), PWN(/model.19/cv2/act/Mul))",sm80_xmma_fprop_implicit_gemm__11...,1x100x1,256x1x1,100,256,202,0,73728,1642.452,11.424,0.704
+114,"/model.20/conv/Conv + PWN(PWN(/model.20/act/Sigmoid), PWN(/model.20/act/Mul))",sm80_xmma_fprop_implicit_gemm__39...,1x100x1,128x1x1,100,128,136,0,61440,1654.484,14.528,0.608
+115,/model.10/cv2/act/Mul_output_0 copy,permutationKernelPLC3,8x200x1,128x1x1,1600,128,40,4224,0,1669.652,5.984,0.640
+116,"/model.22/cv1/conv/Conv + PWN(PWN(/model.22/cv1/act/Sigmoid), PWN(/model.22/cv1/act/Mul))",sm80_xmma_fprop_implicit_gemm__22...,2x50x1,128x1x1,100,128,208,0,65536,1676.276,10.624,0.640
+117,/model.22/m.0/cv1/conv/Conv || /model.22/m.0/cv2/conv/Conv,sm80_xmma_gemm_f16f16_f16f16_f_18...,50x2x1,128x1x1,100,128,110,0,61440,1687.572,4.416,0.672
+118,"PWN(PWN(/model.22/m.0/cv1/act/Sigmoid), PWN(/model.22/m.0/cv1/act/Mul))",generatedNativePointwise,400x1x1,128x1x1,400,128,27,2,0,1692.692,1.824,0.704
+119,"/model.22/m.0/m/m.0/cv1/conv/Conv + PWN(PWN(/model.22/m.0/m/m.0/cv1/act/Sigmoid), PWN(/model.22/m.0/m/m.0/cv1/act/Mul))",sm80_xmma_fprop_implicit_gemm__19...,1x100x1,128x1x1,100,128,114,0,65536,1695.252,6.785,0.736
+120,"/model.22/m.0/m/m.0/cv2/conv/Conv + PWN(PWN(PWN(/model.22/m.0/m/m.0/cv2/act/Sigmoid), PWN(/model.22/m.0/m/m.0/cv2/act/Mul)), PWN(/model.22/m.0/m/m.0/Add))",sm80_xmma_fprop_implicit_gemm__20...,1x100x1,128x1x1,100,128,96,0,65536,1702.741,7.360,0.704
+121,"/model.22/m.0/m/m.1/cv1/conv/Conv + PWN(PWN(/model.22/m.0/m/m.1/cv1/act/Sigmoid), PWN(/model.22/m.0/m/m.1/cv1/act/Mul))",sm80_xmma_fprop_implicit_gemm__19...,1x100x1,128x1x1,100,128,114,0,65536,1710.837,6.880,0.736
+122,"/model.22/m.0/m/m.1/cv2/conv/Conv + PWN(PWN(PWN(/model.22/m.0/m/m.1/cv2/act/Sigmoid), PWN(/model.22/m.0/m/m.1/cv2/act/Mul)), PWN(/model.22/m.0/m/m.1/Add))",sm80_xmma_fprop_implicit_gemm__20...,1x100x1,128x1x1,100,128,96,0,65536,1718.325,6.560,0.608
+123,"PWN(PWN(/model.22/m.0/cv2/act/Sigmoid), PWN(/model.22/m.0/cv2/act/Mul))",generatedNativePointwise,400x1x1,128x1x1,400,128,27,2,0,1725.621,1.856,0.736
+124,/model.22/m.0/m/m.1/Add_output_0 copy,copyPackedKernel,3200x1x1,128x1x1,3200,128,16,0,0,1728.085,3.072,0.608
+125,"/model.22/m.0/cv3/conv/Conv + PWN(PWN(/model.22/m.0/cv3/act/Sigmoid), PWN(/model.22/m.0/cv3/act/Mul))",sm80_xmma_fprop_implicit_gemm__21...,2x50x1,128x1x1,100,128,136,0,61440,1731.765,5.440,0.608
+126,/model.22/Split_output_0 copy,permutationKernelPLC3,4x200x1,128x1x1,800,128,40,4224,0,1737.877,2.592,0.672
+127,/model.22/Split_output_1 copy,permutationKernelPLC3,4x200x1,128x1x1,800,128,40,4224,0,1741.205,2.528,0.736
+128,"/model.22/cv2/conv/Conv + PWN(PWN(/model.22/cv2/act/Sigmoid), PWN(/model.22/cv2/act/Mul))",sm80_xmma_fprop_implicit_gemm__22...,2x50x1,128x1x1,100,128,208,0,65536,1744.373,10.656,0.640
+129,"/model.23/cv2.2/cv2.2.0/conv/Conv + PWN(PWN(/model.23/cv2.2/cv2.2.0/act/Sigmoid), PWN(/model.23/cv2.2/cv2.2.0/act/Mul))",sm80_xmma_fprop_implicit_gemm__40...,1x100x1,128x1x1,100,128,134,0,65536,1755.669,12.896,0.640
+130,"/model.23/cv2.2/cv2.2.0/conv/Conv + PWN(PWN(/model.23/cv2.2/cv2.2.0/act/Sigmoid), PWN(/model.23/cv2.2/cv2.2.0/act/Mul))",generatedNativePointwise,400x1x1,128x1x1,400,128,28,2,0,1769.173,1.856,0.608
+131,"/model.23/cv2.2/cv2.2.1/conv/Conv + PWN(PWN(/model.23/cv2.2/cv2.2.1/act/Sigmoid), PWN(/model.23/cv2.2/cv2.2.1/act/Mul))",sm80_xmma_fprop_implicit_gemm__19...,1x100x1,128x1x1,100,128,114,0,65536,1771.669,6.816,0.640
+132,/model.23/cv2.2/cv2.2.2/Conv,sm80_xmma_gemm_f16f16_f16f16_f_41...,100x1x1,128x1x1,100,128,88,0,65536,1779.477,3.009,0.992
+133,Reformatting CopyNode for Input Tensor 0 to /model.23/Reshape_2,nhwcTonchw,7x1x16,32x32x1,112,1024,17,8448,0,1783.094,1.632,0.608
+134,/model.23/Reshape_2_copy_output,copyVectorizedKernel,800x1x1,128x1x1,800,128,16,0,0,1785.430,1.600,0.704
+135,/model.23/cv3.2/cv3.2.0/cv3.2.0.0/conv/Conv,sm50_xmma_convolution_depthwis_42...,1600x1x1,256x1x1,1600,256,48,0,0,1787.798,5.216,0.768
+136,"PWN(PWN(/model.23/cv3.2/cv3.2.0/cv3.2.0.0/act/Sigmoid), PWN(/model.23/cv3.2/cv3.2.0/cv3.2.0.0/act/Mul))",generatedNativePointwise,3200x1x1,128x1x1,3200,128,19,2,0,1793.654,3.072,0.640
+137,"/model.23/cv3.2/cv3.2.0/cv3.2.0.1/conv/Conv + PWN(PWN(/model.23/cv3.2/cv3.2.0/cv3.2.0.1/act/Sigmoid), PWN(/model.23/cv3.2/cv3.2.0/cv3.2.0.1/act/Mul))",sm80_xmma_fprop_implicit_gemm__23...,2x50x1,128x1x1,100,128,129,0,61440,1797.334,6.080,0.608
+138,/model.23/cv3.2/cv3.2.1/cv3.2.1.0/conv/Conv,sm50_xmma_convolution_depthwis_42...,500x1x1,256x1x1,500,256,48,0,0,1804.118,2.816,0.704
+139,"PWN(PWN(/model.23/cv3.2/cv3.2.1/cv3.2.1.0/act/Sigmoid), PWN(/model.23/cv3.2/cv3.2.1/cv3.2.1.0/act/Mul))",generatedNativePointwise,500x1x1,128x1x1,500,128,27,2,0,1807.606,1.632,0.672
+140,"/model.23/cv3.2/cv3.2.1/cv3.2.1.1/conv/Conv + PWN(PWN(/model.23/cv3.2/cv3.2.1/cv3.2.1.1/act/Sigmoid), PWN(/model.23/cv3.2/cv3.2.1/cv3.2.1.1/act/Mul))",sm80_xmma_fprop_implicit_gemm__3...,3x50x1,128x1x1,150,128,90,0,40960,1810.006,4.448,0.768
+141,/model.23/cv3.2/cv3.2.2/Conv,sm80_xmma_gemm_f16f16_f16f16_f_43...,50x2x1,128x1x1,100,128,115,0,61440,1815.062,4.064,0.608
+142,Reformatting CopyNode for Input Tensor 0 to /model.23/Reshape_5,nhwcTonchw,7x3x16,16x32x1,336,512,17,4352,0,1819.862,1.664,0.736
+143,/model.23/Reshape_5_copy_output,copyVectorizedKernel,1000x1x1,128x1x1,1000,128,16,0,0,1822.198,1.824,0.672
+144,"/model.23/cv2.1/cv2.1.0/conv/Conv + PWN(PWN(/model.23/cv2.1/cv2.1.0/act/Sigmoid), PWN(/model.23/cv2.1/cv2.1.0/act/Mul))",sm80_xmma_fprop_implicit_gemm__6...,1x100x1,128x1x1,100,128,208,0,61440,1824.758,21.856,0.736
+145,"/model.23/cv2.1/cv2.1.1/conv/Conv + PWN(PWN(/model.23/cv2.1/cv2.1.1/act/Sigmoid), PWN(/model.23/cv2.1/cv2.1.1/act/Mul))",sm80_xmma_fprop_implicit_gemm__6...,1x100x1,128x1x1,100,128,208,0,61440,1847.254,13.152,0.640
+146,/model.23/cv2.1/cv2.1.2/Conv,sm75_xmma_fprop_implicit_gemm__44...,1x200x1,128x1x1,200,128,111,0,12288,1861.078,6.145,0.672
+147,Reformatting CopyNode for Input Tensor 0 to /model.23/Reshape_1,nhwcTonchw,25x1x16,32x32x1,400,1024,17,8448,0,1867.895,3.936,0.672
+148,/model.23/Reshape_1_copy_output,copyVectorizedKernel,3200x1x1,128x1x1,3200,128,16,0,0,1872.535,2.944,0.704
+149,/model.23/cv3.1/cv3.1.0/cv3.1.0.0/conv/Conv,sm80_xmma_depthwise_convolutio_45...,9x1x1,128x1x1,9,128,16,0,38912,1876.119,1.248,0.640
+150,/model.23/cv3.1/cv3.1.0/cv3.1.0.0/conv/Conv,sm80_xmma_depthwise_convolutio_46...,1x4x32,128x1x1,128,128,80,0,38912,1878.071,6.368,0.704
+151,"PWN(PWN(/model.23/cv3.1/cv3.1.0/cv3.1.0.0/act/Sigmoid), PWN(/model.23/cv3.1/cv3.1.0/cv3.1.0.0/act/Mul))",generatedNativePointwise,3200x1x1,128x1x1,3200,128,27,2,0,1885.111,4.800,0.672
+152,"/model.23/cv3.1/cv3.1.0/cv3.1.0.1/conv/Conv + PWN(PWN(/model.23/cv3.1/cv3.1.0/cv3.1.0.1/act/Sigmoid), PWN(/model.23/cv3.1/cv3.1.0/cv3.1.0.1/act/Mul))",sm80_xmma_fprop_implicit_gemm__11...,1x100x1,256x1x1,100,256,202,0,73728,1890.583,9.760,0.672
+153,/model.23/cv3.1/cv3.1.1/cv3.1.1.0/conv/Conv,sm50_xmma_convolution_depthwis_42...,2000x1x1,256x1x1,2000,256,48,0,0,1901.015,6.048,0.672
+154,"PWN(PWN(/model.23/cv3.1/cv3.1.1/cv3.1.1.0/act/Sigmoid), PWN(/model.23/cv3.1/cv3.1.1/cv3.1.1.0/act/Mul))",generatedNativePointwise,2000x1x1,128x1x1,2000,128,27,2,0,1907.703,3.360,0.640
+155,"/model.23/cv3.1/cv3.1.1/cv3.1.1.1/conv/Conv + PWN(PWN(/model.23/cv3.1/cv3.1.1/cv3.1.1.1/act/Sigmoid), PWN(/model.23/cv3.1/cv3.1.1/cv3.1.1.1/act/Mul))",sm80_xmma_fprop_implicit_gemm__11...,1x100x1,256x1x1,100,256,202,0,73728,1911.703,8.832,0.640
+156,/model.23/cv3.1/cv3.1.2/Conv,sm75_xmma_fprop_implicit_gemm__47...,1x400x1,128x1x1,400,128,111,0,12288,1921.175,6.912,0.640
+157,Reformatting CopyNode for Input Tensor 0 to /model.23/Reshape_4,nhwcTonchw,25x3x16,16x32x1,1200,512,17,4352,0,1928.727,3.680,0.640
+158,/model.23/Reshape_4_copy_output,copyVectorizedKernel,4000x1x1,128x1x1,4000,128,16,0,0,1933.015,3.392,0.608
+159,"/model.23/cv2.0/cv2.0.0/conv/Conv + PWN(PWN(/model.23/cv2.0/cv2.0.0/act/Sigmoid), PWN(/model.23/cv2.0/cv2.0.0/act/Mul))",sm80_xmma_fprop_implicit_gemm__6...,1x400x1,128x1x1,400,128,208,0,61440,1937.079,50.721,0.672
+160,"/model.23/cv2.0/cv2.0.1/conv/Conv + PWN(PWN(/model.23/cv2.0/cv2.0.1/act/Sigmoid), PWN(/model.23/cv2.0/cv2.0.1/act/Mul))",sm80_xmma_fprop_implicit_gemm__6...,1x400x1,128x1x1,400,128,208,0,61440,1988.504,50.817,0.704
+161,/model.23/cv2.0/cv2.0.2/Conv,sm75_xmma_fprop_implicit_gemm__48...,1x1600x1,128x1x1,1600,128,114,0,16384,2039.961,12.352,0.640
+162,Reformatting CopyNode for Input Tensor 0 to /model.23/Reshape,nhwcTonchw,100x1x16,32x32x1,1600,1024,17,8448,0,2053.017,11.104,0.704
+163,/model.23/Reshape_copy_output,copyVectorizedKernel,12800x1x1,128x1x1,12800,128,16,0,0,2064.825,7.904,0.704
+164,/model.23/dfl/Reshape + /model.23/dfl/Transpose,permutationKernelPLC3,16800x1x1,64x1x1,16800,64,38,0,0,2073.369,11.392,0.640
+165,/model.23/dfl/Reshape + /model.23/dfl/Transpose,permutationKernelPLC3,17x4x256,64x1x1,17408,64,38,0,0,2085.369,16.128,0.608
+166,/model.23/dfl/Softmax,sm50_xmma_softmax_trt_NCHW_FP1_49...,16x132x1,256x1x1,2112,256,40,0,0,2102.201,19.937,0.704
+167,Reformatting CopyNode for Input Tensor 0 to /model.23/dfl/conv/Conv,permutationKernelPLC3,1x263x16,128x1x1,4208,128,40,8704,0,2122.810,11.520,0.672
+168,/model.23/dfl/conv/Conv,sm75_xmma_fprop_implicit_gemm__50...,1x4200x1,128x1x1,4200,128,80,0,4096,2135.098,9.152,0.768
+169,Reformatting CopyNode for Input Tensor 0 to /model.23/dfl/Reshape_1,copyPackedKernel,4200x1x1,128x1x1,4200,128,22,0,0,2144.986,3.680,0.736
+170,PWN(/model.23/Sub),generatedNativePointwise,528x1x1,128x1x1,528,128,30,4,0,2149.338,1.888,0.672
+171,PWN(/model.23/Add_1),generatedNativePointwise,1052x1x1,128x1x1,1052,128,24,4,0,2151.834,1.920,0.608
+172,PWN(/model.23/Sub_1),generatedNativePointwise,528x1x1,128x1x1,528,128,30,4,0,2154.426,1.888,0.672
+173,"PWN(/model.23/Constant_14_output_0 + ONNXTRT_Broadcast_107, PWN(PWN(/model.23/Add_2), PWN(/model.23/Div_1)))",generatedNativePointwise,1050x1x1,128x1x1,1050,128,26,4,0,2156.922,1.952,0.608
+174,/model.23/Div_1_output_0 copy,copyVectorizedKernel,1050x1x1,128x1x1,1050,128,16,0,0,2159.546,1.728,0.672
+175,PWN(/model.23/Mul_2),generatedNativePointwise,2112x1x1,128x1x1,2112,128,26,4,0,2161.882,2.976,0.608
+176,/model.23/cv3.0/cv3.0.0/cv3.0.0.0/conv/Conv,sm80_xmma_depthwise_convolutio_45...,5x1x1,128x1x1,5,128,16,0,38912,2165.530,1.184,0.672
+177,/model.23/cv3.0/cv3.0.0/cv3.0.0.0/conv/Conv,sm80_xmma_depthwise_convolutio_46...,1x2x64,128x1x1,128,128,80,0,38912,2167.450,10.432,0.736
+178,"PWN(PWN(/model.23/cv3.0/cv3.0.0/cv3.0.0.0/act/Sigmoid), PWN(/model.23/cv3.0/cv3.0.0/cv3.0.0.0/act/Mul))",generatedNativePointwise,6400x1x1,128x1x1,6400,128,32,2,0,2178.554,8.256,0.672
+179,"/model.23/cv3.0/cv3.0.0/cv3.0.0.1/conv/Conv + PWN(PWN(/model.23/cv3.0/cv3.0.0/cv3.0.0.1/act/Sigmoid), PWN(/model.23/cv3.0/cv3.0.0/cv3.0.0.1/act/Mul))",sm80_xmma_fprop_implicit_gemm__3...,3x800x1,128x1x1,2400,128,90,0,40960,2187.514,22.913,0.704
+180,/model.23/cv3.0/cv3.0.1/cv3.0.1.0/conv/Conv,sm50_xmma_convolution_depthwis_42...,8000x1x1,256x1x1,8000,256,48,0,0,2211.035,18.304,0.608
+181,"PWN(PWN(/model.23/cv3.0/cv3.0.1/cv3.0.1.0/act/Sigmoid), PWN(/model.23/cv3.0/cv3.0.1/cv3.0.1.0/act/Mul))",generatedNativePointwise,8000x1x1,128x1x1,8000,128,27,2,0,2229.915,9.856,0.576
+182,"/model.23/cv3.0/cv3.0.1/cv3.0.1.1/conv/Conv + PWN(PWN(/model.23/cv3.0/cv3.0.1/cv3.0.1.1/act/Sigmoid), PWN(/model.23/cv3.0/cv3.0.1/cv3.0.1.1/act/Mul))",sm80_xmma_fprop_implicit_gemm__11...,1x400x1,256x1x1,400,256,202,0,73728,2240.475,29.504,0.704
+183,/model.23/cv3.0/cv3.0.2/Conv,sm75_xmma_fprop_implicit_gemm__51...,1x800x1,128x1x1,800,128,168,0,16384,2270.619,17.857,0.640
+184,Reformatting CopyNode for Input Tensor 0 to /model.23/Reshape_3,nhwcTonchw,100x3x16,16x32x1,4800,512,17,4352,0,2289.148,11.104,0.672
+185,/model.23/Reshape_3_copy_output,copyVectorizedKernel,16000x1x1,128x1x1,16000,128,16,0,0,2300.924,9.728,0.672
+186,PWN(/model.23/Sigmoid),generatedNativePointwise,10500x1x1,128x1x1,10500,128,27,2,0,2311.260,16.576,0.608
+187,Reformatting CopyNode for Output Tensor 0 to PWN(/model.23/Sigmoid),copyVectorizedKernel,42000x1x1,128x1x1,42000,128,16,0,0,2328.540,38.145,0.704

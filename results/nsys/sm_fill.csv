@@ -1,0 +1,9 @@
+batch,precision,conv_kernels,conv_kernels_ge_1_wave_pct,sm_fill_time_weighted_pct,gpu_busy_pct,int8_over_fp16,share_of_math_ratio_pct,trace_commit
+1,fp16,87,14,48,80.9,1.20,55,f751cf0
+1,int8_minmax,88,8,54,79.8,1.20,55,f751cf0
+4,fp16,88,25,73,87.2,1.24,57,f751cf0
+4,int8_minmax,89,21,78,85.0,1.24,57,f751cf0
+16,fp16,94,43,86,94.7,1.42,66,f751cf0
+16,int8_minmax,91,42,85,93.4,1.42,66,f751cf0
+32,fp16,101,67,92,97.5,1.54,71,f751cf0
+32,int8_minmax,91,70,90,96.6,1.54,71,f751cf0
