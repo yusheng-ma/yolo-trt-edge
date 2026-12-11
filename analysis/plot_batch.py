@@ -82,7 +82,7 @@ def main() -> None:
     b.set_ylim(0.8, max(math_ratio, max(st)) + 0.35)
     b.set_ylabel("INT8 speedup over FP16")
     b.set_title("INT8 speedup vs. batch", loc="left", fontsize=10, color=INK)
-    b.legend(frameon=False, loc="center right", fontsize=8)
+    b.legend(frameon=False, loc="upper left", bbox_to_anchor=(0, 0.72), fontsize=8)
     fig.suptitle("YOLO11n 640×640 on RTX 4090: when does INT8 pay off?", x=0.01, ha="left", fontsize=11.5,
                  color=INK)
     fig.text(0.01, 0.01, "Sources: results/batch/bench.csv (run_benchmark, 200 warmup / 1000 iters, clocks not "

@@ -1,5 +1,21 @@
 # DEVLOG
 
+## 2026-12-11 — W3-5: batch sweep, FP16 vs. INT8 (network only)
+- Done: `export_onnx.py --batch`, `run_benchmark.py` takes the batch from the engine (throughput in images/s), `build_engine.py` reuses the batch-1 minmax calibration cache for batch > 1 (scales are per tensor name; INT8 conv kernels 79–82 of 88 at batch 4–32 vs. 80 at batch 1). `scripts/sweep_batch.sh` (batch 1/4/16/32 × FP16/INT8 minmax), `analysis/plot_batch.py`.
+- Numbers (RTX 4090; results/batch/bench.csv, batch.csv, batch.png; commit e5646e8; 200 warmup / 1000 iters, clocks not locked):
+  | batch | FP16 img/s | INT8 img/s | INT8 / FP16 | FP16 µs/img | INT8 µs/img |
+  |---|---|---|---|---|---|
+  | 1 | 1854 | 2193 | 1.18x | 548.8 | 458.7 |
+  | 4 | 4844 | 6029 | 1.24x | 208.4 | 167.6 |
+  | 16 | 7240 | 10287 | 1.42x | 138.6 | 97.3 |
+  | 32 | 6857 | 10527 | 1.54x | 145.9 | 94.9 |
+  - Measured GEMM ceiling ratio INT8 / FP16 (FP16 accumulate) is 2.13x (results/ceilings.csv, 140a2f6): batch 32 reaches 72% of it.
+- Problems / surprises:
+  - The INT8 gain grows with batch, as expected when SMs fill up and fixed per-kernel costs are shared by more images; batch 1 is far from the math-bound regime.
+  - FP16 throughput drops from batch 16 to 32 (7240 → 6857 img/s) while INT8 still rises a little: not explained yet (candidate: activation working set exceeding L2 at FP16 — to check with the performance model, not a measured cause).
+  - run_benchmark had the same relative `--csv` path crash as eval_coco (fixed, eacd86f).
+- Next: W3-6 performance model (per-kernel time = max(math, memory) with wave quantization + fixed overhead), validated on these batch points and on the RTX 3090.
+
 ## 2026-12-11 — W3-2: fused CUDA preprocessing kernel
 - Done: `cpp/src/preprocess.cu`: one thread per output pixel does bilinear resize (same rules as the CPU reference), pad 114, /255 and HWC→CHW, writing straight into the engine's input buffer; input is the raw uint8 RGB image (1/4 of the bytes of a float tensor). `edge_infer --preprocess gpu` is now the default. `cpp/tools/bench_preprocess` + `scripts/bench_preprocess.py` time it against the CPU paths (decode excluded) and compare outputs.
 - Numbers (RTX 4090; 500 val2017 images after 20 warmup; results/cpp/preprocess.csv, preprocess.png, commit 63a32cb):
