@@ -1,0 +1,20 @@
+# Separate, offline-only env for NVIDIA TensorRT Model Optimizer (ModelOpt) ONNX PTQ.
+# Why separate: nvidia-modelopt[onnx] pins onnx 1.21 and pulls onnxruntime-gpu + cupy-cuda13x,
+# which conflict with the main edge-yolo env (onnx 1.23.2, onnxruntime 1.32, CUDA 12.9).
+# It only turns an ONNX model into a Q/DQ ONNX (calibration on CPU); engines are built,
+# evaluated and benchmarked in the main env with the same TensorRT as every other variant.
+#
+# Create:  conda env create -f env/modelopt.yml
+name: edge-yolo-modelopt
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.11.18
+  - pip
+  - pip:
+      # CPU-only torch: ModelOpt depends on torch, but ONNX PTQ here calibrates on CPU.
+      # Without this pin pip pulls the CUDA 13 torch stack (several GB) into $HOME.
+      - --extra-index-url https://download.pytorch.org/whl/cpu
+      - torch==2.13.0+cpu
+      - nvidia-modelopt[onnx]==0.49.0

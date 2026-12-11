@@ -5,6 +5,8 @@ Precisions:
     fp32  - FP32 only (TF32 disabled)
     fp16  - FP16 allowed
     int8  - INT8 + FP16 allowed (TensorRT picks per layer), PTQ calibration on COCO train2017
+            (--calib qdq: the ONNX already carries Q/DQ nodes, e.g. from quantize_modelopt.py;
+             explicit quantization, no calibrator)
 
 Engines are GPU-specific: the GPU tag goes into the file name, and engines live in
 $EDGE_YOLO_ENGINES (per-node local disk). A small JSON with the build settings is
@@ -70,7 +72,8 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--onnx", type=Path, default=C.MODELS / "yolo11n_640.onnx")
     ap.add_argument("--precision", choices=["fp32", "fp16", "int8"], required=True)
-    ap.add_argument("--calib", choices=["entropy", "minmax"], default="entropy", help="INT8 only")
+    ap.add_argument("--calib", choices=["entropy", "minmax", "qdq"], default="entropy",
+                    help="INT8 only; qdq = ONNX already has Q/DQ nodes (explicit quantization)")
     ap.add_argument("--calib-images", type=int, default=512, help="INT8 only; from train2017")
     ap.add_argument("--workspace-gb", type=float, default=4.0)
     ap.add_argument("--fp16-layers", metavar="REGEX",
@@ -176,7 +179,12 @@ def main() -> None:
     prog = C.Progress(f"build_engine {tag}")
     if args.precision in ("fp16", "int8"):
         config.set_flag(trt.BuilderFlag.FP16)
-    if args.precision == "int8":
+    if args.precision == "int8" and args.calib == "qdq":
+        if args.fp16_layers or args.int8_layers:
+            raise SystemExit("--calib qdq: precision comes from the Q/DQ nodes; per-layer flags not supported")
+        config.set_flag(trt.BuilderFlag.INT8)
+        prog.phase("build (explicit Q/DQ, kernel autotuning)")
+    elif args.precision == "int8":
         config.set_flag(trt.BuilderFlag.INT8)
         calib_cache = args.calib_cache or out.with_suffix(".calib.cache")
         images = C.calib_image_list(args.calib_images)
@@ -225,8 +233,9 @@ def main() -> None:
     del eng
     meta = {"engine": out.name, "onnx": args.onnx.name, "precision": args.precision,
             "calib": args.calib if args.precision == "int8" else None,
-            "calib_images": args.calib_images if args.precision == "int8" else None,
-            "calib_source": "coco train2017, random sample seed 0" if args.precision == "int8" else None,
+            "calib_images": args.calib_images if args.precision == "int8" and args.calib != "qdq" else None,
+            "calib_source": ("coco train2017, random sample seed 0" if args.precision == "int8" and args.calib != "qdq"
+                             else "Q/DQ scales in the ONNX" if args.precision == "int8" else None),
             "tf32": False, "workspace_gb": args.workspace_gb, "imgsz": imgsz, "gpu": gpu,
             "tensorrt": trt.__version__, "commit": C.git_commit(), "build_seconds": round(build_s, 1),
             "size_mb": round(out.stat().st_size / 2**20, 2),
