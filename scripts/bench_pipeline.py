@@ -98,7 +98,10 @@ def plot(path, gpu: str) -> None:
     LAB = {("cpu", "serial"): "CPU scan, serial", ("cpu", "overlapped"): "CPU scan, overlapped",
            ("gpu", "serial"): "GPU filter, serial", ("gpu", "overlapped"): "GPU filter, overlapped"}
     rows = list(csv.DictReader(path.open()))
-    groups = [(e, s) for e in dict.fromkeys(r["engine"] for r in rows) for s in ("raw", "jpeg")]
+    batched = "batch" in rows[0]
+    if batched:  # batch sweep: raw frames only, one group per engine
+        rows = [r for r in rows if r["source"] == "raw"]
+    groups = [(e, s) for e in dict.fromkeys(r["engine"] for r in rows) for s in (("raw",) if batched else ("raw", "jpeg"))]
     fig, ax = plt.subplots(figsize=(10, 3.9), facecolor=SURFACE)
     ax.set_facecolor(SURFACE)
     for gi, (e, s) in enumerate(groups):
@@ -112,9 +115,10 @@ def plot(path, gpu: str) -> None:
             ax.bar(x, v, width=0.19, color=COL[key], label=LAB[key] if gi == 0 else None, zorder=2)
             ax.text(x, v + 15, f"{v:,.0f}", ha="center", va="bottom", fontsize=7, color=INK)
     prec = lambda e: "Mixed INT8/FP16 (ILP)" if "mix" in e else "FP16" if "fp16" in e else "INT8"
-    ax.set_xticks(range(len(groups)), [f"{prec(e)}\n{'raw frames' if s == 'raw' else 'JPEG decode in loop'}"
+    bat = lambda e: next((int(r["batch"]) for r in rows if r["engine"] == e), 1) if batched else 1
+    ax.set_xticks(range(len(groups)), [f"{prec(e)}\n{f'batch {bat(e)}' if batched else ('raw frames' if s == 'raw' else 'JPEG decode in loop')}"
                                        for e, s in groups], fontsize=8.5)
-    ax.set_ylabel("frames / s (batch 1)")
+    ax.set_ylabel("frames / s" + ("" if batched else " (batch 1)"))
     ax.grid(axis="y", color=GRID, lw=0.7)
     ax.set_axisbelow(True)
     for s_ in ("top", "right"):
