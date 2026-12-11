@@ -69,41 +69,62 @@ def main() -> None:
 
 
 def plot(rows: list[dict], path: Path) -> None:
+    """The what-if table as an image: one row per scenario, one column per (precision, batch)."""
     import matplotlib
     matplotlib.use("Agg")
+    import matplotlib.colors as mcolors
     import matplotlib.pyplot as plt
 
     INK, INK2, SURFACE, GRID = "#0b0b0b", "#52514e", "#fcfcfb", "#e4e3df"
     FASTER, SLOWER = "#00a888", "#f47230"
-    names = list(dict.fromkeys(r["scenario"] for r in rows))[1:]  # skip the baseline row
-    panels = [(p, b) for p in ("fp16", "int8_minmax") for b in (1, 32)]
-    fig, axes = plt.subplots(1, 4, figsize=(13.5, 3.8), facecolor=SURFACE, sharey=True)
-    for ax, (p, b) in zip(axes, panels):
-        ax.set_facecolor(SURFACE)
-        sub = {r["scenario"]: r for r in rows if r["precision"] == p and r["batch"] == b}
-        vals = [float(sub[n]["change_pct"]) for n in names]
-        y = list(range(len(names)))[::-1]
-        ax.barh(y, vals, color=[FASTER if v < 0 else SLOWER for v in vals], height=0.6, zorder=2)
-        for yi, v in zip(y, vals):
-            ax.text(v + (2 if v >= 0 else -2), yi, f"{v:+.0f}%", va="center", ha="left" if v >= 0 else "right",
-                    fontsize=7.5, color=INK)
-        ax.axvline(0, color=INK, lw=1)
-        ax.set_xlim(-70, 115)
-        ax.grid(axis="x", color=GRID, lw=0.7)
-        ax.set_axisbelow(True)
-        for s_ in ("top", "right", "left"):
-            ax.spines[s_].set_visible(False)
-        ax.tick_params(length=0)
-        base = next(r for r in rows if r["precision"] == p and r["batch"] == b)
-        ax.set_title(f"{'FP16' if p == 'fp16' else 'INT8'}, batch {b}\n(baseline {float(base['predicted_us']):,.0f} µs)",
-                     fontsize=9, color=INK)
-        ax.set_xlabel("predicted latency change", fontsize=8)
-    axes[0].set_yticks(list(range(len(names)))[::-1], names, fontsize=8.5)
-    fig.suptitle("What-if: one hardware parameter at a time (latency model M4, RTX 4090 baseline)", x=0.01, ha="left",
-                 fontsize=11, color=INK)
-    fig.text(0.01, 0.01, "Predictions, not measurements. M4 under-predicts the measured RTX 4090 latency by 12-37%; "
-             "read relative changes. Source: results/perf_model/what_if.csv", fontsize=7, color=INK2)
-    fig.tight_layout(rect=(0, 0.04, 1, 0.93))
+    names = list(dict.fromkeys(r["scenario"] for r in rows))
+    cols = [(p, b) for p in ("fp16", "int8_minmax") for b in (1, 32)]
+    col_labels = [f"{'FP16' if p == 'fp16' else 'INT8'}\nbatch {b}" for p, b in cols]
+    cell = {(r["scenario"], r["precision"], r["batch"]): r for r in rows}
+
+    text, colors = [], []
+    for n in names:
+        trow, crow = [], []
+        for p, b in cols:
+            r = cell[(n, p, b)]
+            if n == names[0]:
+                trow.append(f"{float(r['predicted_us']):,.0f} µs")
+                crow.append(SURFACE)
+            else:
+                v = float(r["change_pct"])
+                trow.append(f"{v:+.0f}%")
+                # tint by size of the change: white at 0, full color at |change| >= 80%
+                a = min(abs(v) / 80, 1) * 0.85
+                base = mcolors.to_rgb(FASTER if v < 0 else SLOWER)
+                crow.append(tuple(1 - a * (1 - c) for c in base))
+        text.append(trow)
+        colors.append(crow)
+
+    fig, ax = plt.subplots(figsize=(9.5, 3.6), facecolor=SURFACE)
+    ax.axis("off")
+    tab = ax.table(cellText=text, cellColours=colors, rowLabels=names, colLabels=col_labels, loc="center",
+                   cellLoc="center", rowLoc="right")
+    tab.auto_set_font_size(False)
+    tab.set_fontsize(9.5)
+    tab.scale(1, 2.0)
+    for (ri, ci), c in tab.get_celld().items():
+        c.set_edgecolor(GRID)
+        c.get_text().set_color(INK)
+        if ri == 0:
+            c.set_facecolor(SURFACE)
+            c.get_text().set_fontweight("bold")
+            c.set_height(c.get_height() * 1.4)
+        if ci == -1:
+            c.set_facecolor(SURFACE)
+            c.set_edgecolor(SURFACE)
+        if ri == 1 and ci >= 0:
+            c.get_text().set_fontweight("bold")
+    fig.suptitle("What-if: change one hardware parameter, predicted YOLO11n latency (model M4, RTX 4090 baseline)",
+                 x=0.01, ha="left", fontsize=10.5, color=INK)
+    fig.text(0.01, 0.02, "First row: predicted baseline latency. Other rows: change vs. baseline (green = faster, "
+             "orange = slower). Predictions, not measurements;\nM4 under-predicts measured latency by 12-37% on the "
+             "RTX 4090, so read relative changes. Source: results/perf_model/what_if.csv", fontsize=7, color=INK2)
+    fig.tight_layout(rect=(0, 0.08, 1, 0.94))
     fig.savefig(path, dpi=150, facecolor=SURFACE)
 
 
