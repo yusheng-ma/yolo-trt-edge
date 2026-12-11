@@ -48,7 +48,10 @@ def hw_params(gpu: str) -> dict:
     if not ceil:
         raise SystemExit(f"no measured ceilings for {gpu} in results/ceilings.csv")
     hw = dict(HW_TABLE[gpu])
-    hw.update(gpu=gpu, bw_dram=ceil["dram_read_bandwidth"] * 1e9, bw_l2=ceil["l2_copy_bandwidth"] * 1e9,
+    # L2 bandwidth is never below DRAM's: on a small L2 (RTX 3090, 6 MiB) the copy test can only use
+    # 1 MiB buffers and measures launch latency, not bandwidth.
+    hw.update(gpu=gpu, bw_dram=ceil["dram_read_bandwidth"] * 1e9,
+              bw_l2=max(ceil["l2_copy_bandwidth"], ceil["dram_read_bandwidth"]) * 1e9,
               peak={"int8": ceil["int8_tensor_tops"] * 1e12, "half": ceil["fp16_tensor_fp16acc_tflops"] * 1e12,
                     "float": ceil["fp32_tflops"] * 1e12},
               c_kernel=ceil["kernel_overhead_graph_us"] * 1e-6, alpha=ceil["kernel_floor_gemm_us"] * 1e-6)
@@ -101,43 +104,62 @@ def predict(layers: list[dict], hw: dict, batch: int) -> tuple[dict, list[dict]]
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--gpu", default="NVIDIA GeForce RTX 4090")
+    ap.add_argument("--structure", default="rtx4090", help="GPU tag of the engines whose layer table / nsys "
+                    "trace give the network structure (kernels, thread blocks)")
+    ap.add_argument("--batches", type=int, nargs="+", default=[1, 4, 16, 32])
     args = ap.parse_args()
     hw = hw_params(args.gpu)
+    tag = args.gpu.lower().replace("nvidia", "").replace("geforce", "").replace(" ", "")
     # Measured network latency, C++ runtime, same session (results/graph/bench.csv): "graph" matches the
     # model's assumption (its per-kernel floor was measured inside a CUDA graph); "stream" is the plain launch.
     meas = {}
     for r in csv.DictReader((REPO / "results/graph/bench.csv").open()):
-        meas[(int(r["batch"]), r["precision"], r["mode"])] = (float(r["median_us"]), r["commit"])
+        if r["gpu"] == args.gpu:
+            meas[(int(r["batch"]), r["precision"], r["mode"])] = (float(r["median_us"]), r["commit"])
+    if not meas:
+        print(f"no measurement for {args.gpu} yet: writing a prediction only")
     out_dir = REPO / "results/perf_model"
     out_dir.mkdir(parents=True, exist_ok=True)
     rows = []
     for prec in ("fp16", "int8_minmax"):
-        engine = f"yolo11n_640_{prec}_rtx4090"
+        engine = f"yolo11n_640_{prec}_{args.structure}"
         layers = load_layers(engine)
-        for b in sorted({k[0] for k in meas}):
+        for b in args.batches:
             pred, per = predict(layers, hw, b)
-            if b == 1:
-                with (out_dir / f"layers_{engine}_b1.csv").open("w", newline="") as f:
+            if b == 1 and meas:
+                with (out_dir / f"layers_{engine}_on_{tag}_b1.csv").open("w", newline="") as f:
                     w = csv.DictWriter(f, fieldnames=list(per[0]))
                     w.writeheader()
                     w.writerows(per)
-            m_us, m_commit = meas[(b, prec, "graph")]
-            s_us, _ = meas[(b, prec, "stream")]
+            m_us, m_commit = meas.get((b, prec, "graph"), (None, ""))
+            s_us, _ = meas.get((b, prec, "stream"), (None, ""))
+            err = lambda p, ref: f"{100 * (p - ref) / ref:+.1f}" if ref else ""
             for m, p in pred.items():
                 rows.append({"gpu": args.gpu, "engine_structure": engine, "precision": prec, "batch": b,
-                             "model": m, "predicted_us": f"{p:.1f}", "measured_us": f"{m_us:.1f}",
-                             "error_pct": f"{100 * (p - m_us) / m_us:+.1f}",
-                             "measured_stream_us": f"{s_us:.1f}", "error_vs_stream_pct": f"{100 * (p - s_us) / s_us:+.1f}",
+                             "model": m, "predicted_us": f"{p:.1f}",
+                             "measured_us": f"{m_us:.1f}" if m_us else "", "error_pct": err(p, m_us),
+                             "measured_stream_us": f"{s_us:.1f}" if s_us else "",
+                             "error_vs_stream_pct": err(p, s_us),
                              "layers": len(layers), "kernels": sum(l["kernels"] for l in layers),
                              "measured_commit": m_commit})
-    with (out_dir / "predictions.csv").open("w", newline="") as f:
+    suffix = "" if tag == args.structure else f"_{tag}"
+    if not meas:
+        # Pre-registered prediction: written once, before any measurement on this GPU, never overwritten.
+        path = out_dir / f"prediction_before_measuring{suffix}.csv"
+        if path.exists():
+            raise SystemExit(f"{path.relative_to(REPO)} exists; it is the committed pre-measurement prediction")
+    else:
+        path = out_dir / f"predictions{suffix}.csv"
+    with path.open("w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)
-    plot(rows, out_dir / "perf_model.png", hw)
+    print(f"wrote {path.relative_to(REPO)}")
+    if meas:
+        plot(rows, out_dir / f"perf_model{suffix}.png", hw)
     for r in rows:
         print(f"{r['precision']:<12s} b{r['batch']:<3d} {r['model']:<20s} pred {r['predicted_us']:>8s} µs  "
-              f"meas {r['measured_us']:>8s} µs  err {r['error_pct']:>7s}%")
+              f"meas {r['measured_us'] or '-':>8s} µs  err {r['error_pct'] or '-':>7s}%")
 
 
 def plot(rows: list[dict], path: Path, hw: dict) -> None:
