@@ -21,6 +21,7 @@ dependencies:
   - cuda-nvrtc-dev=12.9.86
   # C++ build toolchain
   - gxx_linux-64=13.4.0
+  - sysroot_linux-64=2.28  # glibc 2.28 ABI: binaries built on any node run on all (Rocky 9 has 2.34)
   - cmake=4.5.1
   - ninja=1.13.2
   # Profiling (CLI only, no GUI deps)

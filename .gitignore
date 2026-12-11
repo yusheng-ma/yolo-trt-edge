@@ -49,3 +49,6 @@ __pycache__/
 
 # Local wrappers with private node names
 *.local.sh
+
+# C++ header-only deps (cpp/fetch_deps.sh)
+cpp/third_party/

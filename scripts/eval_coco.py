@@ -92,10 +92,21 @@ def make_trt_backend(args):
 BACKENDS = {"pytorch": make_pytorch_backend, "onnx": make_onnx_backend, "trt": make_trt_backend}
 
 
+def read_dets_csv(path: Path, img_ids: set[int], cat_ids: list[int]) -> list[dict]:
+    """Detections from cpp edge_infer: image_id,cls,score,x,y,w,h (cls = YOLO index)."""
+    with path.open() as f:
+        return [{"image_id": int(r["image_id"]), "category_id": cat_ids[int(r["cls"])],
+                 "bbox": [float(r[k]) for k in ("x", "y", "w", "h")], "score": float(r["score"])}
+                for r in csv.DictReader(f) if int(r["image_id"]) in img_ids]
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--backend", choices=BACKENDS, required=True)
-    ap.add_argument("--model", type=Path, help="weights (.pt), .onnx or TensorRT .engine; default: yolo11n.pt")
+    ap.add_argument("--backend", choices=[*BACKENDS, "dets-csv"], required=True,
+                    help="dets-csv: score a detections CSV from cpp edge_infer (--model = the CSV)")
+    ap.add_argument("--model", type=Path, help="weights (.pt), .onnx, TensorRT .engine or detections CSV; "
+                    "default: yolo11n.pt")
+    ap.add_argument("--device-name", default="", help="dets-csv only: GPU the detections were produced on")
     ap.add_argument("--variant", help="row name in the CSV (default: derived from backend)")
     ap.add_argument("--precision", default="fp32")
     ap.add_argument("--imgsz", type=int, default=640)
@@ -128,26 +139,33 @@ def main() -> None:
     if args.limit:
         infos = infos[: args.limit]
 
-    run, device, versions = BACKENDS[args.backend](args)
-    loader = torch.utils.data.DataLoader(CocoVal(infos, args.imgsz), batch_size=None, shuffle=False,
-                                         num_workers=args.workers, pin_memory=args.backend != "onnx")
+    if args.backend == "dets-csv":
+        dets, t0 = read_dets_csv(args.model, {i["id"] for i in infos}, cat_ids), time.time()
+        device, versions = f"cuda:{args.device_name}", "C++ runtime (cpp/tools/edge_infer)"
+        prog = C.Progress(f"eval_coco {args.variant or 'dets-csv'}", total=len(infos))
+    else:
+        run, device, versions = BACKENDS[args.backend](args)
+        loader = torch.utils.data.DataLoader(CocoVal(infos, args.imgsz), batch_size=None, shuffle=False,
+                                             num_workers=args.workers, pin_memory=args.backend != "onnx")
 
-    dets, t0 = [], time.time()
-    prog = C.Progress(f"eval_coco {args.variant or args.backend}", total=len(infos))
-    for k, (x, img_id, gain, pad, hw) in enumerate(loader):
-        raw = run(x.unsqueeze(0))
-        boxes, scores, cls = C.postprocess(raw, gain, pad, hw, args.conf, args.iou, args.max_det)
-        boxes, scores, cls = boxes.cpu().numpy(), scores.cpu().numpy(), cls.cpu().numpy()
-        for b, s, c in zip(boxes, scores, cls):
-            dets.append({"image_id": int(img_id), "category_id": cat_ids[int(c)],
-                         "bbox": [round(float(v), 3) for v in (b[0], b[1], b[2] - b[0], b[3] - b[1])],
-                         "score": round(float(s), 5)})
-        prog.update(k + 1)
-        if (k + 1) % 1000 == 0:
-            print(f"  {k + 1}/{len(infos)} images, {time.time() - t0:.0f}s", flush=True)
+        dets, t0 = [], time.time()
+        prog = C.Progress(f"eval_coco {args.variant or args.backend}", total=len(infos))
+        for k, (x, img_id, gain, pad, hw) in enumerate(loader):
+            raw = run(x.unsqueeze(0))
+            boxes, scores, cls = C.postprocess(raw, gain, pad, hw, args.conf, args.iou, args.max_det)
+            boxes, scores, cls = boxes.cpu().numpy(), scores.cpu().numpy(), cls.cpu().numpy()
+            for b, s, c in zip(boxes, scores, cls):
+                dets.append({"image_id": int(img_id), "category_id": cat_ids[int(c)],
+                             "bbox": [round(float(v), 3) for v in (b[0], b[1], b[2] - b[0], b[3] - b[1])],
+                             "score": round(float(s), 5)})
+            prog.update(k + 1)
+            if (k + 1) % 1000 == 0:
+                print(f"  {k + 1}/{len(infos)} images, {time.time() - t0:.0f}s", flush=True)
 
     prog.phase("pycocotools scoring")
-    variant = args.variant or (f"trt_{args.model.stem}" if args.backend == "trt" else f"{args.backend}_{args.precision}")
+    variant = args.variant or (f"trt_{args.model.stem}" if args.backend == "trt" else
+                               f"cpp_{args.model.stem}" if args.backend == "dets-csv" else
+                               f"{args.backend}_{args.precision}")
     out_dir = C.DATA / "eval"
     out_dir.mkdir(parents=True, exist_ok=True)
     det_path = out_dir / f"{variant}_dets.json"
