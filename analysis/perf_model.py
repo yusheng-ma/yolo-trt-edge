@@ -103,29 +103,33 @@ def main() -> None:
     ap.add_argument("--gpu", default="NVIDIA GeForce RTX 4090")
     args = ap.parse_args()
     hw = hw_params(args.gpu)
+    # Measured network latency, C++ runtime, same session (results/graph/bench.csv): "graph" matches the
+    # model's assumption (its per-kernel floor was measured inside a CUDA graph); "stream" is the plain launch.
     meas = {}
-    for r in csv.DictReader((REPO / "results/batch/bench.csv").open()):
-        b, p = int(r["batch"]), r["variant"].split("_", 1)[1]
-        meas[(b, p)] = (1000 * float(r["median_ms"]), r["commit"])
+    for r in csv.DictReader((REPO / "results/graph/bench.csv").open()):
+        meas[(int(r["batch"]), r["precision"], r["mode"])] = (float(r["median_us"]), r["commit"])
     out_dir = REPO / "results/perf_model"
     out_dir.mkdir(parents=True, exist_ok=True)
     rows = []
     for prec in ("fp16", "int8_minmax"):
         engine = f"yolo11n_640_{prec}_rtx4090"
         layers = load_layers(engine)
-        for b in sorted({b for b, _ in meas}):
+        for b in sorted({k[0] for k in meas}):
             pred, per = predict(layers, hw, b)
             if b == 1:
                 with (out_dir / f"layers_{engine}_b1.csv").open("w", newline="") as f:
                     w = csv.DictWriter(f, fieldnames=list(per[0]))
                     w.writeheader()
                     w.writerows(per)
-            m_us, m_commit = meas[(b, prec)]
+            m_us, m_commit = meas[(b, prec, "graph")]
+            s_us, _ = meas[(b, prec, "stream")]
             for m, p in pred.items():
                 rows.append({"gpu": args.gpu, "engine_structure": engine, "precision": prec, "batch": b,
                              "model": m, "predicted_us": f"{p:.1f}", "measured_us": f"{m_us:.1f}",
-                             "error_pct": f"{100 * (p - m_us) / m_us:+.1f}", "layers": len(layers),
-                             "kernels": sum(l["kernels"] for l in layers), "measured_commit": m_commit})
+                             "error_pct": f"{100 * (p - m_us) / m_us:+.1f}",
+                             "measured_stream_us": f"{s_us:.1f}", "error_vs_stream_pct": f"{100 * (p - s_us) / s_us:+.1f}",
+                             "layers": len(layers), "kernels": sum(l["kernels"] for l in layers),
+                             "measured_commit": m_commit})
     with (out_dir / "predictions.csv").open("w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()
@@ -172,13 +176,13 @@ def plot(rows: list[dict], path: Path, hw: dict) -> None:
         ax.axhline(0, color=INK, lw=1)
         ax.set_xticks(range(len(batches)), [f"batch {b}" for b in batches])
         ax.set_title(title, loc="left", fontsize=10, color=INK)
-    axes[0].set_ylabel("prediction error vs. measured (%)")
+    axes[0].set_ylabel("prediction error vs. measured, CUDA graph (%)")
     axes[0].set_ylim(-100, 40)
     axes[1].legend(frameon=False, fontsize=7.5, loc="lower right")
     fig.suptitle(f"Analytical latency model on {gpu.replace('NVIDIA GeForce ', '')}: each model adds one term",
                  x=0.01, ha="left", fontsize=11, color=INK)
     fig.text(0.01, 0.005, "Hardware parameters from microbenchmarks only (results/ceilings.csv); nothing fitted to "
-             "YOLO latency. Measured: results/batch/bench.csv. Source: results/perf_model/predictions.csv",
+             "YOLO latency. Measured: C++ runtime, CUDA graph, results/graph/bench.csv. Source: results/perf_model/predictions.csv",
              fontsize=7, color=INK2)
     # the formulas behind each bar color
     fx = fig.add_subplot(gs[1, :])
