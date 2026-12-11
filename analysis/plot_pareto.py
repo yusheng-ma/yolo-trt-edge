@@ -173,18 +173,20 @@ def main() -> None:
         fp16_x = refs[0][2]  # FP16 latency vs. all-INT8 in its session
         if not any(r["within_budget"] and float(r["d_latency_us"]) < fp16_x
                    for r in rows if float(r["budget_drop_points"]) == b):
-            bx.text(-3, bi + 0.45, f"no method meets this budget and stays faster than FP16 (+{fp16_x:.0f} µs)",
+            bx.text(-3, bi + 0.45, "no method meets this budget\nand stays faster than FP16",
                     fontsize=7, color=INK2, style="italic", va="center")
     bx.set_yticks(range(len(budgets)), [f"budget\n≤ {b:g} point drop" for b in budgets], fontsize=8)
+    bx.axvline(refs[0][2], color=INK, lw=1.2, ls=(0, (4, 3)), zorder=2)
+    bx.text(refs[0][2] - 1, -0.45, f"FP16 (+{refs[0][2]:.0f} µs)", fontsize=7.5, color=INK, va="top", ha="right")
     bx.set_ylim(-0.5, len(budgets) - 0.4)
     bx.invert_yaxis()
-    bx.set_xlim(-5, 125)
+    bx.set_xlim(-5, 140)
     bx.grid(axis="y", visible=False)
     bx.set_xlabel("latency added vs. all-INT8 (µs)")
-    bx.set_title("Each method per budget (label: measured mAP drop, points)", loc="left", fontsize=10, color=INK, pad=10)
+    bx.set_title("Each method per budget (label: measured mAP drop vs. FP16)", loc="left", fontsize=10, color=INK, pad=10)
     for m, col in METHOD_COLORS.items():
         bx.scatter([], [], s=62, color=col, label=m)
-    bx.scatter([], [], s=62, color=SURFACE, edgecolor=INK2, linewidth=1.8, label="hollow = budget missed (✗)")
+    bx.scatter([], [], s=62, color=SURFACE, edgecolor=INK2, linewidth=1.8, label="hollow = missed (✗)")
     bx.legend(loc="upper right", fontsize=7.5, frameon=False)
 
     fig.suptitle("Mixed INT8/FP16 on RTX 4090: keep which YOLO11n groups in FP16?", x=0.01, ha="left",
