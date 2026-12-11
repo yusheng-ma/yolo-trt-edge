@@ -28,18 +28,23 @@ Ratios are computed from those rows.
 **Table 2: the whole pipeline, per frame** (raw RGB frames as a camera ISP would deliver them, so no JPEG decode;
 resize/letterbox, network, decode + NMS at a deployment confidence threshold of 0.25; batch 1).
 
-| # | Step | Time per frame | Frames/s | vs. Python |
-|---|---|---|---|---|
-| 0 | Python pipeline: OpenCV letterbox → TensorRT FP16 → torch decode + NMS | 2179 µs\* | 459 | 1.0× |
-| 1 | C++ runtime: fused CUDA letterbox, network in a CUDA graph, CPU decode + NMS | 908 µs | 1102 | 2.4× |
-| 2 | + threshold on the GPU, download only the candidates (NMS stays on the CPU) | 554 µs | 1804 | 3.9× |
-| 3 | INT8 network | 482 µs | 2077 | 4.5× |
-| 4 | + overlap CPU and GPU work across frames (throughput mode) | 426 µs† | 2347 | 5.1× |
+| # | Step | Time per frame | Frames/s | vs. Python | mAP50-95 |
+|---|---|---|---|---|---|
+| 0 | Python pipeline: OpenCV letterbox → TensorRT FP16 → torch decode + NMS | 2179 µs\* | 459 | 1.0× | 0.3930 |
+| 1 | C++ runtime: fused CUDA letterbox, network in a CUDA graph, CPU decode + NMS | 908 µs | 1102 | 2.4× | 0.3931 |
+| 2 | + threshold on the GPU, download only the candidates (NMS stays on the CPU) | 554 µs | 1804 | 3.9× | 0.3931 |
+| 3 | INT8 network (trades 1.4 mAP points for speed) | 482 µs | 2077 | 4.5× | 0.3790 |
+| 4 | + overlap CPU and GPU work across frames (throughput mode) | 426 µs† | 2347 | 5.1× | 0.3790 |
+
+Without giving up accuracy, the best end-to-end point is step 2 (FP16): **3.9× the Python pipeline, 1804 frames/s
+at 554 µs per frame, same mAP**. Steps 3–4 trade 1.4 points for another 15–30%.
 
 \* Sum of per-stage means ([`results/e2e/stages.csv`](results/e2e/stages.csv) @ 5554bd9); rows 1–4 are wall-clock
 over 500 frames ([`results/pipeline/pipeline_post.csv`](results/pipeline/pipeline_post.csv) @ 18e2186).
-† Time between frames; each frame's latency grows to 851 µs (step 3: 482 µs). mAP is unchanged by the C++ runtime
-(FP16 0.3931, INT8 0.3790, [`results/cpp/eval.csv`](results/cpp/eval.csv)).
+† Time between frames; each frame's latency grows to 851 µs (step 3: 482 µs). mAP is evaluated at the usual
+evaluation threshold (conf 0.001) on all 5000 val2017 images: row 0 [`results/coco_eval.csv`](results/coco_eval.csv) @ 2663296,
+rows 1–4 through the C++ runtime [`results/cpp/eval.csv`](results/cpp/eval.csv) @ 14be384 / 18e2186 (GPU filter); speed is at the
+deployment threshold 0.25.
 
 **What the project found**
 
