@@ -1,5 +1,11 @@
 # DEVLOG
 
+## 2026-12-11 — Write-up: final framing, repo public
+- Done: README reordered into three progressive points: (1) C++/CUDA runtime + 16-stream batching, 273 → 4,690 frames/s (17.2×) with no accuracy loss; (2) INT8 PTQ, min-max vs. entropy calibration, +25% (5,875 frames/s, 21.5×) at −1.4 mAP but only 1.20× over FP16 at batch 1 (55% of the 2.17× math ratio); (3) Nsight Systems SM fill, batching to 32 raises it to 71% (1.54×). ILP mixed precision and the latency model moved to "Further reading". Repo renamed and made public.
+- Numbers: none new; all from results/e2e/ladder.csv (a97a44c), results/nsys/sm_fill.csv, results/batch/bench.csv, results/coco_eval.csv, results/mixed/pareto.csv.
+- Problems / surprises: ILP mixed precision is only +0.2 mAP over TensorRT's own INT8 choice (0.3810 vs. 0.3790), and the same mixed engine scores 0.3810 in Python but 0.3800 through the C++ runtime (letterbox / NMS differences), so it is not a headline result. PTQ plateaus at about −1.2 (ModelOpt Q/DQ 0.3805); under 1 point would need QAT.
+- Next: portfolio page (ladder figure as teaser, SM fill figure for point 3).
+
 ## 2026-12-11 — Batched multi-stream C++ pipeline; end-to-end ladder
 - Done: `edge_infer` runs batch-B engines (B images per inference, per-image post-processing) for mAP; `bench_pipeline` treats a batch-B engine as B camera streams per run (per-slot upload + letterbox, one network run, per-frame GPU filter and CPU NMS, serial or overlapped across batches). `analysis/plot_e2e_ladder.py`: end-to-end ladder from the naive PyTorch pipeline (results/e2e/ladder.csv, ladder.md, ladder.png, figure commit a97a44c).
 - Numbers (RTX 4090, raw frames, conf 0.25, 1024 frames after warmup; results/pipeline/pipeline_batch.csv @ 8500340):

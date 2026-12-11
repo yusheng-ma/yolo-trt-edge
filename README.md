@@ -1,8 +1,15 @@
-# YOLO11n from 273 to 5,875 frames/s on one GPU, and why INT8 alone was not enough
+# YOLO11n end to end: 17.2× faster with no accuracy loss, 21.5× with INT8, and why INT8 needed batching
 
 A C++/CUDA TensorRT pipeline for YOLO11n on an RTX 4090, built step by step from a naive PyTorch pipeline, with
-every step measured end to end and checked on all 5000 COCO val2017 images. Every number links to a CSV in
-[`results/`](results/) and the commit that produced it; [`DEVLOG.md`](DEVLOG.md) has the full log.
+every step measured end to end and checked on all 5000 COCO val2017 images:
+
+1. A C++/CUDA runtime and 16-stream batching take the pipeline from 273 to 4,690 frames/s with no accuracy loss.
+2. INT8 post-training quantization adds 25% (5,875 frames/s) for 1.4 mAP points, but at batch 1 INT8 is only 1.20×
+   faster than FP16, 55% of what its math throughput allows.
+3. Nsight Systems traces show why (the GPU is half empty), and batching raises it to 71%.
+
+Every number links to a CSV in [`results/`](results/) and the commit that produced it; [`DEVLOG.md`](DEVLOG.md) has
+the full log.
 
 ![end-to-end ladder](results/e2e/ladder.png)
 
@@ -34,12 +41,21 @@ Source: [`results/e2e/ladder.csv`](results/e2e/ladder.csv).
   SoC's Arm cores. Same detections.
 - **Batching streams** (4): 16 camera frames per network run fill the GPU (next section).
 - **Overlap** (5): the CPU post-processes batch *i* and prepares *i+1* while the GPU runs; more throughput, more latency.
-- **INT8** (6): 1.4 mAP points for the last 25%. Without accuracy loss the pipeline reaches 4,690 frames/s (17.2×).
+- **INT8** (6): 1.4 mAP points for the last 25% (next section). Without accuracy loss the pipeline reaches 4,690
+  frames/s (17.2×).
 
-## INT8 vs. theory: 55% at batch 1, 71% with batching
+## INT8 post-training quantization: the calibrator decides the cost
+
+The INT8 engine is calibrated on 512 train2017 images (TensorRT implicit quantization, per-layer precision chosen by
+TensorRT). The calibrator matters more than anything else here: entropy (KL) calibration loses 6.55 mAP points,
+min-max 1.40 ([`coco_eval.csv`](results/coco_eval.csv)).
 
 INT8 tensor cores do about twice the math of FP16 (measured INT8 / FP16 GEMM ratio: 2.17×,
-[`ceilings.csv`](results/ceilings.csv)). At batch 1, the INT8 network is only 1.20× faster than FP16, 55% of that.
+[`ceilings.csv`](results/ceilings.csv)). Yet at batch 1 the INT8 network is only **1.20×** faster than FP16:
+**55%** of that ratio.
+
+## Batching: from 55% to 71% of the INT8 math ratio
+
 Nsight Systems kernel traces (thread blocks per kernel, no hardware counters) show why: YOLO11n's convolutions are too
 small to fill the 4090's 128 SMs, and the GPU idles between kernels. Faster math does not help kernels that leave half
 the GPU empty. Batching fills it:
@@ -58,18 +74,16 @@ The price is latency: a frame waits for its batch. End to end the INT8 gain is s
 because pre- and post-processing do not get faster with INT8; beyond batch 16 the per-frame upload and post-processing,
 not the network, bound the pipeline (batch 32 is slower than 16 end to end).
 
-## Accuracy: calibration and mixed precision
+## Further reading
 
-- Calibration decides the INT8 cost: entropy (KL) calibration loses 6.55 mAP points, minmax 1.40
-  ([`coco_eval.csv`](results/coco_eval.csv)).
-- Mixed precision chosen by an ILP (`scipy.optimize.milp`) over measured per-block accuracy recovery and latency cost
-  met the 1.75 / 1.5 / 1.25-point budgets at the lowest latency of the methods compared (no method met 1.0 point
-  without being slower than FP16); post-training quantization of this model plateaus at about −1.2 mAP (best mixed 0.3810, NVIDIA ModelOpt 0.3805); TensorRT's own precision choice is
-  already close ([`mixed/pareto.png`](results/mixed/pareto.png)). Below 1 point would need quantization-aware training.
+**Mixed precision.** Keeping some blocks in FP16, chosen by an ILP (`scipy.optimize.milp`) over measured per-block
+accuracy recovery and latency cost, gets to −1.20 points (0.3810; 0.3800 through the C++ runtime) at the lowest
+latency of the methods compared, but that is only 0.2 points better than TensorRT's own INT8 choice. Post-training
+quantization of this model plateaus at about −1.2 (NVIDIA ModelOpt explicit Q/DQ: 0.3805); the only measured
+configuration under 1 point kept 19 of the 20 candidate blocks in FP16 and was slower than FP16
+([`mixed/pareto.png`](results/mixed/pareto.png)). Below 1 point needs quantization-aware training.
 
-## Further reading: a latency model that predicted another GPU
-
-An analytical model, `t = α·kernels + max(FLOPs / peak, bytes / bandwidth) / SM fill` per layer with every hardware
+**A latency model that predicted another GPU.** An analytical model, `t = α·kernels + max(FLOPs / peak, bytes / bandwidth) / SM fill` per layer with every hardware
 parameter from a microbenchmark, is within 12–13% of the 4090 at batch 1, and predicted an RTX 3090 within 5–15%
 before it was measured (prediction committed first, c821f26). What-if studies with it: halving the per-kernel cost
 saves ~40% at batch 1, doubling INT8 throughput ≤4% ([`perf_model/`](results/perf_model/),
