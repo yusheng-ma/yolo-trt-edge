@@ -1,0 +1,6 @@
+date,commit,method,n_images,median_us,p90_us,mean_us,gpu,sm_clock_mhz_median,mem_clock_mhz_median,temp_c_max,power_w_median,clocks_locked,driver,note
+2026-12-11,63a32cb,C++ CPU reference (1 thread),500,3214.27,3501.54,3228.61,NVIDIA GeForce RTX 4090,2595,10251,49,61.1,False,580.159.04,"decode excluded; GPU vs C++ CPU: 54/500 images differ, max 1/255"
+2026-12-11,63a32cb,Python OpenCV (1 thread),500,556.77,813.47,608.51,NVIDIA GeForce RTX 4090,2595,10251,49,61.1,False,580.159.04,"decode excluded; GPU vs C++ CPU: 54/500 images differ, max 1/255"
+2026-12-11,63a32cb,GPU H2D upload (uint8 RGB),500,54.58,61.89,52.77,NVIDIA GeForce RTX 4090,2595,10251,49,61.1,False,580.159.04,"decode excluded; GPU vs C++ CPU: 54/500 images differ, max 1/255"
+2026-12-11,63a32cb,GPU fused kernel,500,9.66,12.45,9.62,NVIDIA GeForce RTX 4090,2595,10251,49,61.1,False,580.159.04,"decode excluded; GPU vs C++ CPU: 54/500 images differ, max 1/255"
+2026-12-11,63a32cb,GPU H2D + kernel,500,63.17,73.47,62.39,NVIDIA GeForce RTX 4090,2595,10251,49,61.1,False,580.159.04,"decode excluded; GPU vs C++ CPU: 54/500 images differ, max 1/255"

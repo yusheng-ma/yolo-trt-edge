@@ -1,5 +1,22 @@
 # DEVLOG
 
+## 2026-12-11 — W3-2: fused CUDA preprocessing kernel
+- Done: `cpp/src/preprocess.cu`: one thread per output pixel does bilinear resize (same rules as the CPU reference), pad 114, /255 and HWC→CHW, writing straight into the engine's input buffer; input is the raw uint8 RGB image (1/4 of the bytes of a float tensor). `edge_infer --preprocess gpu` is now the default. `cpp/tools/bench_preprocess` + `scripts/bench_preprocess.py` time it against the CPU paths (decode excluded) and compare outputs.
+- Numbers (RTX 4090; 500 val2017 images after 20 warmup; results/cpp/preprocess.csv, preprocess.png, commit 63a32cb):
+  | Method | median µs | p90 µs |
+  |---|---|---|
+  | Python OpenCV letterbox (1 thread; the eval_coco path) | 556.8 | 813.5 |
+  | C++ CPU reference (1 thread, naive loop, for correctness only) | 3214.3 | 3501.5 |
+  | GPU H2D upload, uint8 RGB from pinned memory | 54.6 | 61.9 |
+  | GPU fused kernel | 9.7 | 12.5 |
+  | GPU H2D + kernel | 63.2 | 73.5 |
+  - GPU vs. OpenCV CPU: 8.8x including the upload, 58x kernel only. The upload is 86% of the GPU path.
+  - Full val2017 with GPU preprocessing (results/cpp/eval.csv, commit 14be384): FP16 0.3931 (Python 0.3930), INT8 minmax 0.3790 (Python 0.3790).
+- Problems / surprises:
+  - GPU output differs from the CPU reference by at most 1/255 in 54 of 500 images (rounding at .5: float + FMA on the GPU vs. double on the CPU). No effect on mAP.
+  - The fair CPU baseline is OpenCV (SIMD, fixed-point), not our C++ reference, which is a straightforward per-pixel loop kept only as the correctness oracle.
+- Next: W3-5 batch sweep (FP16 vs. INT8 speedup vs. batch), then the performance model.
+
 ## 2026-12-11 — W3-1: C++ TensorRT runtime, mAP identical to the Python path
 - Done: `cpp/` (CMake + Ninja): `TrtEngine` (deserialize, static I/O buffers, `enqueueV3`), stb_image JPEG decode, CPU reference letterbox (float bilinear, half-pixel centers), CPU decode + class-aware greedy NMS (same rules as `common.postprocess`), CLI `edge_infer` (image list → detections CSV, `--dump-inputs` for debugging). `scripts/eval_cpp.sh` runs it and scores with `eval_coco.py --backend dets-csv` (same pycocotools script as every variant).
 - Toolchain: TensorRT C++ headers from the NVIDIA/TensorRT OSS repo at tag v10.16 (`cpp/fetch_deps.sh`; the pip wheel ships only .so files), linked against the wheel's libnvinfer 10.16.1. Header patch 10.16.0 vs. library 10.16.1, same minor (ABI-compatible).
