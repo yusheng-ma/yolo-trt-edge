@@ -23,8 +23,8 @@ import pynvml
 import common as C
 from run_benchmark import NvmlSampler, gpu_processes
 
-FIELDS = ["date", "commit", "engine", "source", "mode", "frames", "fps", "us_per_frame", "mean_latency_us",
-          "mean_detections", "gpu", "sm_clock_mhz_median", "mem_clock_mhz_median", "temp_c_max", "power_w_median",
+FIELDS = ["date", "commit", "engine", "source", "post", "mode", "frames", "fps", "us_per_frame", "mean_latency_us",
+          "mean_detections", "overflow_frames", "gpu", "sm_clock_mhz_median", "mem_clock_mhz_median", "temp_c_max", "power_w_median",
           "clocks_locked", "driver", "note"]
 
 
@@ -52,15 +52,15 @@ def main() -> None:
 
     for prec in args.precisions:
         stem = f"yolo11n_640_{prec}_{C.gpu_tag(gpu)}"
-        for source in ("raw", "jpeg"):
+        for source, post in (("raw", "cpu"), ("raw", "gpu"), ("jpeg", "cpu"), ("jpeg", "gpu")):
             if gpu_processes(h):
                 raise SystemExit(f"GPU busy (pids {gpu_processes(h)}); stopping.")
-            tmp = raw / f"pipeline_{stem}_{source}_{stamp}.csv"
+            tmp = raw / f"pipeline_{stem}_{source}_{post}_{stamp}.csv"
             sampler = NvmlSampler(h)
             sampler.start()
             subprocess.run([str(C.REPO / "cpp/build/bench_pipeline"), "--engine", str(C.ENGINES / f"{stem}.engine"),
                             "--list", str(lst), "--out", str(tmp), "--n", str(args.n), "--warmup", str(args.warmup),
-                            "--source", source], check=True)
+                            "--source", source, "--post", post], check=True)
             st = sampler.stop()
             if gpu_processes(h):
                 raise SystemExit("Another process appeared on the GPU during the run; discarding.")
@@ -85,18 +85,25 @@ def plot(path, gpu: str) -> None:
     import matplotlib.pyplot as plt
 
     INK, INK2, SURFACE, GRID = "#0b0b0b", "#52514e", "#fcfcfb", "#e4e3df"
-    COL = {"serial": "#9c9a94", "overlapped": "#257de0"}
+    # slot 1 blue = full download + CPU scan, slot 3 aqua = GPU filter; light = serial, dark = overlapped
+    COL = {("cpu", "serial"): "#9ec5f4", ("cpu", "overlapped"): "#257de0",
+           ("gpu", "serial"): "#8fe0cd", ("gpu", "overlapped"): "#00a888"}
+    LAB = {("cpu", "serial"): "CPU scan, serial", ("cpu", "overlapped"): "CPU scan, overlapped",
+           ("gpu", "serial"): "GPU filter, serial", ("gpu", "overlapped"): "GPU filter, overlapped"}
     rows = list(csv.DictReader(path.open()))
     groups = [(e, s) for e in dict.fromkeys(r["engine"] for r in rows) for s in ("raw", "jpeg")]
-    fig, ax = plt.subplots(figsize=(9, 3.6), facecolor=SURFACE)
+    fig, ax = plt.subplots(figsize=(10, 3.9), facecolor=SURFACE)
     ax.set_facecolor(SURFACE)
     for gi, (e, s) in enumerate(groups):
-        for mi, mode in enumerate(("serial", "overlapped")):
-            r = next(x for x in rows if x["engine"] == e and x["source"] == s and x["mode"] == mode)
+        for mi, key in enumerate(COL):
+            r = next((x for x in rows if x["engine"] == e and x["source"] == s and x.get("post", "cpu") == key[0]
+                      and x["mode"] == key[1]), None)
+            if r is None:
+                continue
             v = float(r["fps"])
-            x = gi + (mi - 0.5) * 0.36
-            ax.bar(x, v, width=0.34, color=COL[mode], label=mode if gi == 0 else None, zorder=2)
-            ax.text(x, v + 15, f"{v:,.0f}", ha="center", va="bottom", fontsize=8, color=INK)
+            x = gi + (mi - 1.5) * 0.2
+            ax.bar(x, v, width=0.19, color=COL[key], label=LAB[key] if gi == 0 else None, zorder=2)
+            ax.text(x, v + 15, f"{v:,.0f}", ha="center", va="bottom", fontsize=7, color=INK)
     prec = lambda e: "FP16" if "fp16" in e else "INT8"
     ax.set_xticks(range(len(groups)), [f"{prec(e)}\n{'raw frames' if s == 'raw' else 'JPEG decode in loop'}"
                                        for e, s in groups], fontsize=8.5)
@@ -106,11 +113,12 @@ def plot(path, gpu: str) -> None:
     for s_ in ("top", "right"):
         ax.spines[s_].set_visible(False)
     ax.tick_params(length=0)
-    ax.legend(frameon=False, fontsize=8, loc="upper right")
-    ax.set_title(f"C++ pipeline throughput, serial vs. CPU/GPU overlapped ({gpu.replace('NVIDIA GeForce ', '')})",
-                 loc="left", fontsize=10, color=INK)
-    fig.text(0.01, 0.01, "Upload + fused letterbox + network (CUDA graph) + download on the GPU; decode + NMS "
-             "(conf 0.25) on the CPU. Source: results/pipeline/pipeline.csv", fontsize=7, color=INK2)
+    ax.legend(frameon=False, fontsize=7.5, loc="upper right", ncol=2)
+    ax.set_title(f"C++ pipeline throughput ({gpu.replace('NVIDIA GeForce ', '')}): post-processing placement "
+                 "and CPU/GPU overlap", loc="left", fontsize=10, color=INK)
+    fig.text(0.01, 0.01, "Upload + fused letterbox + network (CUDA graph) on the GPU; NMS (conf 0.25) on the CPU. "
+             "CPU scan: download the full head output. GPU filter: download only candidates. "
+             "Source: results/pipeline/pipeline.csv", fontsize=7, color=INK2)
     fig.tight_layout(rect=(0, 0.04, 1, 1))
     fig.savefig(path.parent / "pipeline.png", dpi=150, facecolor=SURFACE)
 

@@ -1,7 +1,7 @@
 // bench_pipeline: frames per second of the C++ pipeline, serial vs. CPU/GPU overlapped.
 //
 //   bench_pipeline --engine <file.engine> --list <images.txt> --out <summary.csv> [--n 500] [--warmup 20]
-//                  [--source raw|jpeg]
+//                  [--source raw|jpeg] [--post cpu|gpu]
 //
 // source raw : frames are decoded to RGB before timing (a camera gets raw frames from the ISP); the
 //              CPU stage per frame is a copy into pinned memory.
@@ -10,6 +10,8 @@
 //              -> wait -> CPU decode + NMS (conf 0.25), one frame at a time.
 // overlapped : double-buffered pinned input / output; while the GPU works on frame i, the CPU
 //              post-processes frame i-1 and prepares frame i+1. One stream, so GPU work stays in order.
+// post cpu  : download the full head output (2.8 MB) and scan it on the CPU.
+// post gpu  : threshold on the GPU (gpu_filter), download count + up to 1024 candidates; NMS on the CPU.
 // Reports frames/s over the timed frames (std::chrono around the whole loop) and the mean per-frame
 // latency (CPU stage start -> post-processing done).
 #include <chrono>
@@ -21,6 +23,7 @@
 #include <vector>
 
 #include "image.hpp"
+#include "gpu_filter.cuh"
 #include "postprocess.hpp"
 #include "preprocess.cuh"
 #include "trt_engine.hpp"
@@ -29,7 +32,7 @@ using namespace edge;
 using clk = std::chrono::steady_clock;
 
 int main(int argc, char** argv) {
-    std::string engine_path, list_path, out_path, source = "raw";
+    std::string engine_path, list_path, out_path, source = "raw", post = "cpu";
     int n = 500, warmup = 20;
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
@@ -43,10 +46,12 @@ int main(int argc, char** argv) {
         else if (a == "--n") n = std::stoi(next());
         else if (a == "--warmup") warmup = std::stoi(next());
         else if (a == "--source") source = next();
+        else if (a == "--post") post = next();
         else fail("unknown argument " + a);
     }
-    if (engine_path.empty() || list_path.empty() || out_path.empty() || (source != "raw" && source != "jpeg"))
-        fail("usage: bench_pipeline --engine E --list L --out O [--n --warmup --source raw|jpeg]");
+    if (engine_path.empty() || list_path.empty() || out_path.empty() || (source != "raw" && source != "jpeg") ||
+        (post != "cpu" && post != "gpu"))
+        fail("usage: bench_pipeline --engine E --list L --out O [--n --warmup --source raw|jpeg --post cpu|gpu]");
 
     std::vector<std::string> paths;
     {
@@ -95,6 +100,8 @@ int main(int argc, char** argv) {
 
     PostprocessParams pp;
     pp.conf = 0.25f;
+    GpuFilter filter(nc, na, nc * na);
+    long overflow_frames = 0;
     struct Frame {
         int w = 0, h = 0;
         Letterbox g{};
@@ -124,24 +131,34 @@ int main(int argc, char** argv) {
                                    cudaMemcpyHostToDevice, s));
         letterbox_gpu(d_src, fr[b].w, fr[b].h, fr[b].g, size, static_cast<float*>(in.device), s);
         CUDA_CHECK(cudaGraphLaunch(exec, s));
-        CUDA_CHECK(cudaMemcpyAsync(h_out[b], out.device, out.bytes, cudaMemcpyDeviceToHost, s));
+        if (post == "gpu")
+            filter.enqueue(static_cast<const float*>(out.device), pp.conf, b, s);
+        else
+            CUDA_CHECK(cudaMemcpyAsync(h_out[b], out.device, out.bytes, cudaMemcpyDeviceToHost, s));
         CUDA_CHECK(cudaEventRecord(done[b], s));
     };
     double lat_sum = 0;
     long dets = 0;
     auto finish = [&](int b, bool timed) {
         CUDA_CHECK(cudaEventSynchronize(done[b]));
-        dets += static_cast<long>(postprocess(h_out[b], nc, na, fr[b].g, fr[b].w, fr[b].h, pp).size());
+        if (post == "gpu") {
+            std::vector<Candidate> c = filter.collect(b, s);
+            overflow_frames += filter.last_overflow() > 0;
+            dets += static_cast<long>(nms_candidates(c, fr[b].g, fr[b].w, fr[b].h, pp).size());
+        } else {
+            dets += static_cast<long>(postprocess(h_out[b], nc, na, fr[b].g, fr[b].w, fr[b].h, pp).size());
+        }
         if (timed) lat_sum += std::chrono::duration<double, std::micro>(clk::now() - fr[b].t0).count();
     };
 
     std::FILE* of = std::fopen(out_path.c_str(), "w");
     if (!of) fail("cannot write " + out_path);
-    std::fprintf(of, "source,mode,frames,fps,us_per_frame,mean_latency_us,mean_detections\n");
+    std::fprintf(of, "source,post,mode,frames,fps,us_per_frame,mean_latency_us,mean_detections,overflow_frames\n");
     for (const char* mode : {"serial", "overlapped"}) {
         const bool ov = std::string(mode) == "overlapped";
         lat_sum = 0;
         dets = 0;
+        overflow_frames = 0;
         clk::time_point t_start;
         for (int i = 0; i < total; ++i) {
             if (i == warmup) {
@@ -149,6 +166,7 @@ int main(int argc, char** argv) {
                 CUDA_CHECK(cudaStreamSynchronize(s));
                 lat_sum = 0;
                 dets = 0;
+                overflow_frames = 0;
                 t_start = clk::now();
             }
             const int b = i % 2;
@@ -164,10 +182,11 @@ int main(int argc, char** argv) {
         if (ov) finish((total - 1) % 2, true);
         const double el = std::chrono::duration<double, std::micro>(clk::now() - t_start).count();
         const int timed_frames = total - warmup;
-        std::fprintf(of, "%s,%s,%d,%.1f,%.1f,%.1f,%.2f\n", source.c_str(), mode, timed_frames,
+        std::fprintf(of, "%s,%s,%s,%d,%.1f,%.1f,%.1f,%.2f,%ld\n", source.c_str(), post.c_str(), mode, timed_frames,
                      timed_frames / (el * 1e-6), el / timed_frames, lat_sum / timed_frames,
-                     static_cast<double>(dets) / timed_frames);
-        std::fprintf(stderr, "%s %-10s %8.1f frames/s  %7.1f us/frame  latency %7.1f us\n", source.c_str(), mode,
+                     static_cast<double>(dets) / timed_frames, overflow_frames);
+        std::fprintf(stderr, "%s post=%s %-10s %8.1f frames/s  %7.1f us/frame  latency %7.1f us\n", source.c_str(),
+                     post.c_str(), mode,
                      timed_frames / (el * 1e-6), el / timed_frames, lat_sum / timed_frames);
     }
     std::fclose(of);

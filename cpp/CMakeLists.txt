@@ -25,7 +25,7 @@ endif()
 find_library(NVINFER NAMES nvinfer libnvinfer.so.10 PATHS ${TENSORRT_LIB_DIR} NO_DEFAULT_PATH REQUIRED)
 message(STATUS "TensorRT libs: ${TENSORRT_LIB_DIR}")
 
-add_library(edge_runtime STATIC src/trt_engine.cpp src/image.cpp src/postprocess.cpp src/preprocess.cu)
+add_library(edge_runtime STATIC src/trt_engine.cpp src/image.cpp src/postprocess.cpp src/preprocess.cu src/gpu_filter.cu)
 target_include_directories(edge_runtime PUBLIC src)
 target_include_directories(edge_runtime SYSTEM PUBLIC ${TP}/tensorrt/include)  # silence deprecation warnings in TRT headers
 target_include_directories(edge_runtime PRIVATE ${TP}/stb)

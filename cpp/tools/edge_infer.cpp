@@ -2,6 +2,8 @@
 //
 //   edge_infer --engine <file.engine> --list <images.txt> --out <dets.csv> [--conf 0.001 --iou 0.7 --max-det 300]
 //              [--preprocess cpu|gpu]  (default gpu: fused CUDA kernel; cpu: reference letterbox)
+//              [--post cpu|gpu]        (default cpu: download the full head output and scan it;
+//                                       gpu: threshold on the GPU, download only the candidates; NMS on the CPU)
 //              [--dump-inputs N]   (debug: raw float32 CHW of the first N inputs, <out>.input_<id>.f32)
 //
 // images.txt: one "<image_id> <path>" per line. Output CSV: image_id,cls,score,x,y,w,h
@@ -10,6 +12,7 @@
 #include <cuda_fp16.h>
 
 #include <cstdio>
+#include <memory>
 #include <cstring>
 #include <fstream>
 #include <sstream>
@@ -18,6 +21,7 @@
 
 #include "image.hpp"
 #include "postprocess.hpp"
+#include "gpu_filter.cuh"
 #include "preprocess.cuh"
 #include "trt_engine.hpp"
 
@@ -27,7 +31,7 @@ int main(int argc, char** argv) {
     std::string engine_path, list_path, out_path;
     PostprocessParams pp;
     int dump_inputs = 0;  // debug: write the first N preprocessed inputs as raw float32 CHW next to --out
-    std::string pre = "gpu";
+    std::string pre = "gpu", post = "cpu";
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
         auto next = [&]() -> std::string {
@@ -42,6 +46,7 @@ int main(int argc, char** argv) {
         else if (a == "--max-det") pp.max_det = std::stoi(next());
         else if (a == "--dump-inputs") dump_inputs = std::stoi(next());
         else if (a == "--preprocess") pre = next();
+        else if (a == "--post") post = next();
         else fail("unknown argument " + a);
     }
     if (engine_path.empty() || list_path.empty() || out_path.empty())
@@ -63,6 +68,10 @@ int main(int argc, char** argv) {
     CUDA_CHECK(cudaMallocHost(&h_out, out.bytes));
     std::vector<float> pred(out.count);
     if (pre != "cpu" && pre != "gpu") fail("--preprocess must be cpu or gpu");
+    if (post != "cpu" && post != "gpu") fail("--post must be cpu or gpu");
+    if (post == "gpu" && out.dtype != nvinfer1::DataType::kFLOAT) fail("--post gpu needs a float32 head output");
+    std::unique_ptr<GpuFilter> filter;
+    if (post == "gpu") filter = std::make_unique<GpuFilter>(nc, na, nc * na);  // room for every score: exact
     uint8_t* d_src = nullptr;  // raw RGB image on the device (gpu preprocessing), grown as needed
     size_t d_src_bytes = 0;
 
@@ -105,17 +114,26 @@ int main(int argc, char** argv) {
             std::fclose(df);
         }
         eng.enqueue(stream);
-        CUDA_CHECK(cudaMemcpyAsync(h_out, out.device, out.bytes, cudaMemcpyDeviceToHost, stream));
-        CUDA_CHECK(cudaStreamSynchronize(stream));
-        if (out.dtype == nvinfer1::DataType::kHALF) {
-            const __half* hp = static_cast<const __half*>(h_out);
-            for (size_t k = 0; k < out.count; ++k) pred[k] = __half2float(hp[k]);
-        } else if (out.dtype == nvinfer1::DataType::kFLOAT) {
-            std::memcpy(pred.data(), h_out, out.bytes);
+        std::vector<Detection> dets;
+        if (post == "gpu") {
+            filter->enqueue(static_cast<const float*>(out.device), pp.conf, 0, stream);
+            CUDA_CHECK(cudaStreamSynchronize(stream));
+            std::vector<Candidate> cands = filter->collect(0, stream);
+            dets = nms_candidates(cands, g, img.w, img.h, pp);
         } else {
-            fail("unsupported output type");
+            CUDA_CHECK(cudaMemcpyAsync(h_out, out.device, out.bytes, cudaMemcpyDeviceToHost, stream));
+            CUDA_CHECK(cudaStreamSynchronize(stream));
+            if (out.dtype == nvinfer1::DataType::kHALF) {
+                const __half* hp = static_cast<const __half*>(h_out);
+                for (size_t k = 0; k < out.count; ++k) pred[k] = __half2float(hp[k]);
+            } else if (out.dtype == nvinfer1::DataType::kFLOAT) {
+                std::memcpy(pred.data(), h_out, out.bytes);
+            } else {
+                fail("unsupported output type");
+            }
+            dets = postprocess(pred.data(), nc, na, g, img.w, img.h, pp);
         }
-        for (const Detection& d : postprocess(pred.data(), nc, na, g, img.w, img.h, pp))
+        for (const Detection& d : dets)
             std::fprintf(of, "%ld,%d,%.5f,%.3f,%.3f,%.3f,%.3f\n", id, d.cls, d.score, d.x1, d.y1, d.x2 - d.x1,
                          d.y2 - d.y1);
         if (++n % 1000 == 0) std::fprintf(stderr, "  %ld images\n", n);
