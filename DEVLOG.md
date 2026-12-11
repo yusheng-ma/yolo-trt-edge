@@ -1,5 +1,15 @@
 # DEVLOG
 
+## 2026-12-11 — W3-1: C++ TensorRT runtime, mAP identical to the Python path
+- Done: `cpp/` (CMake + Ninja): `TrtEngine` (deserialize, static I/O buffers, `enqueueV3`), stb_image JPEG decode, CPU reference letterbox (float bilinear, half-pixel centers), CPU decode + class-aware greedy NMS (same rules as `common.postprocess`), CLI `edge_infer` (image list → detections CSV, `--dump-inputs` for debugging). `scripts/eval_cpp.sh` runs it and scores with `eval_coco.py --backend dets-csv` (same pycocotools script as every variant).
+- Toolchain: TensorRT C++ headers from the NVIDIA/TensorRT OSS repo at tag v10.16 (`cpp/fetch_deps.sh`; the pip wheel ships only .so files), linked against the wheel's libnvinfer 10.16.1. Header patch 10.16.0 vs. library 10.16.1, same minor (ABI-compatible).
+- Numbers (RTX 4090, full val2017; results/cpp/eval.csv, commit 0af0513), C++ vs. Python (results/coco_eval.csv, 2663296):
+  - FP16: 0.3930 vs. 0.3930 (mAP50 0.5511 vs. 0.5512). INT8 minmax: 0.3792 vs. 0.3790.
+- Problems / surprises:
+  - First binary (built on the main node) failed on Rocky 9 with `GLIBC_2.38 not found`: the conda sysroot had drifted to 2.39 although the env comment said 2.28. Pinned `sysroot_linux-64=2.28` in env/environment.yml; binaries now need at most GLIBC_2.27.
+  - Preprocessed inputs differ from Python by at most 3/255 (mean ~0.01/255) even for images without resize: stb_image's JPEG decoder vs. libjpeg-turbo (OpenCV and PIL agree with each other exactly). Effect on full-val mAP ≤ 0.0002.
+- Next: W3-2 fused CUDA preprocessing kernel (validated against this CPU reference), then batch sweep and the performance model.
+
 ## 2026-12-11 — Part C: method comparison (B sensitivity / C cost / D ILP), every choice measured
 - Done: `analysis/select_mixed.py` picks the FP16 groups (rest INT8) for drop budgets 1.75 / 1.5 / 1.25 / 1.0 points vs. FP16, from the full-val leave-one-FP16 recovery and latency cost: B = largest recovery first, C = cheapest first, D = ILP (`scipy.optimize.milp`, min added latency s.t. recovery ≥ need). All 9 distinct configs built and measured (`measure_mixed.py`: full val2017 + run_benchmark). `analysis/plot_pareto.py`: mAP vs. latency relative to the all-INT8 engine of the same benchmark session, predicted (additive) vs. measured. scipy 1.17.1 added to the env.
 - Numbers (RTX 4090; results/mixed/selection.csv, pareto.csv, pareto.png, eval.csv, bench.csv; commit 8067b4f, earlier configs 407c742; FP16 0.3930):
