@@ -37,11 +37,27 @@ FIELDS = ["date", "commit", "pipeline", "engine", "stage", "n_images", "mean_us"
 CPP_STAGES = ["decode_us", "h2d_us", "pre_us", "infer_us", "d2h_us", "post_c0001_us", "post_c025_us"]
 
 
-def python_pipeline(engine, ims, warmup: int) -> dict[str, list[float]]:
+def python_pipeline(engine, ims, warmup: int, backend: str = "trt") -> dict[str, list[float]]:
+    """backend trt: the eval_coco TensorRT path. pytorch: the naive baseline, Ultralytics YOLO11n in PyTorch
+    FP32 eager mode (TF32 off), same pre/post-processing."""
     import torch
 
     cv2.setNumThreads(1)
-    runner = C.TrtRunner(engine)
+    if backend == "trt":
+        runner = C.TrtRunner(engine)
+    else:
+        from ultralytics import YOLO
+
+        torch.backends.cudnn.allow_tf32 = False
+        torch.backends.cuda.matmul.allow_tf32 = False
+        model = YOLO(str(C.WEIGHTS)).model.fuse().eval().cuda()
+
+        @torch.inference_mode()
+        def runner(x):
+            out = model(x)
+            out = out[0] if isinstance(out, (list, tuple)) else out
+            torch.cuda.synchronize()
+            return out
     t = {k: [] for k in ("decode_us", "pre_us", "h2d_us", "infer_us", "post_c0001_us", "post_c025_us", "wall_us")}
     for k, info in enumerate(ims):
         t0 = time.perf_counter()
@@ -76,6 +92,8 @@ def main() -> None:
     ap.add_argument("--n", type=int, default=500)
     ap.add_argument("--warmup", type=int, default=20)
     ap.add_argument("--note", default="")
+    ap.add_argument("--naive", action="store_true",
+                    help="only the naive baseline: Python pipeline with PyTorch FP32 eager (no TensorRT, no C++)")
     args = ap.parse_args()
     if not os.environ.get("CUDA_VISIBLE_DEVICES", "").isdigit():
         raise SystemExit("Set CUDA_VISIBLE_DEVICES to exactly one GPU index (shared server policy).")
@@ -95,6 +113,9 @@ def main() -> None:
     lst, per_img = raw / f"e2e_list_{stamp}.txt", raw / f"e2e_{stem}_{stamp}.csv"
     lst.write_text("".join(f"{i['id']} {C.COCO_IMAGES / i['file_name']}\n" for i in ims))
 
+    if args.naive:
+        naive(args, h, gpu, ims)
+        return
     sampler = NvmlSampler(h)
     sampler.start()
     subprocess.run([str(C.REPO / "cpp/build/bench_e2e"), "--engine", str(engine), "--list", str(lst), "--out",
@@ -129,6 +150,32 @@ def main() -> None:
                       f"{np.percentile(v, 90):8.1f} µs")
     print(base["note"])
     plot(cpp, py, gpu, args.precision, len(rows))
+
+
+def naive(args, h, gpu: str, ims) -> None:
+    """Naive baseline: Python pipeline with PyTorch FP32 eager; appends rows with pipeline 'Python + PyTorch FP32'."""
+    sampler = NvmlSampler(h)
+    sampler.start()
+    py = python_pipeline(None, ims, args.warmup, backend="pytorch")
+    st = sampler.stop()
+    if [p for p in gpu_processes(h) if p != os.getpid()]:
+        raise SystemExit("Another process appeared on the GPU during the run; discarding.")
+    base = {"date": dt.date.today().isoformat(), "commit": C.git_commit(), "engine": "yolo11n.pt (PyTorch FP32 eager)",
+            "n_images": len(py["wall_us"]), "gpu": gpu, "sm_clock_mhz_median": int(np.median(st[:, 0])),
+            "mem_clock_mhz_median": int(np.median(st[:, 1])), "temp_c_max": int(st[:, 2].max()),
+            "power_w_median": f"{np.median(st[:, 3]):.1f}", "clocks_locked": False,
+            "driver": pynvml.nvmlSystemGetDriverVersion(),
+            "note": (args.note + "; naive baseline, batch 1, stages back to back, TF32 off").lstrip("; ")}
+    out = C.REPO / "results/e2e/stages.csv"
+    with out.open("a", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=FIELDS)
+        for stage, v in py.items():
+            v = np.array(v)
+            w.writerow(base | {"pipeline": "Python + PyTorch FP32", "stage": stage.removesuffix("_us"),
+                               "mean_us": f"{v.mean():.1f}", "median_us": f"{np.median(v):.1f}",
+                               "p90_us": f"{np.percentile(v, 90):.1f}"})
+            print(f"naive   {stage:<15s} mean {v.mean():8.1f}  median {np.median(v):8.1f}  p90 "
+                  f"{np.percentile(v, 90):8.1f} µs")
 
 
 def plot(cpp: dict, py: dict, gpu: str, prec: str, n: int) -> None:
