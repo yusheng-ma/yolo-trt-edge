@@ -1,0 +1,41 @@
+gpu,engine_structure,precision,batch,model,predicted_us,measured_us,error_pct,measured_stream_us,error_vs_stream_pct,layers,kernels,measured_commit
+NVIDIA GeForce RTX 3090,yolo11n_640_fp16_rtx4090,fp16,1,M0 roofline (DRAM),200.7,630.8,-68.2,800.8,-74.9,174,176,24f15ee
+NVIDIA GeForce RTX 3090,yolo11n_640_fp16_rtx4090,fp16,1,M1 + L2,200.7,630.8,-68.2,800.8,-74.9,174,176,24f15ee
+NVIDIA GeForce RTX 3090,yolo11n_640_fp16_rtx4090,fp16,1,M2 + waves,287.7,630.8,-54.4,800.8,-64.1,174,176,24f15ee
+NVIDIA GeForce RTX 3090,yolo11n_640_fp16_rtx4090,fp16,1,M3 + fixed cost,456.7,630.8,-27.6,800.8,-43.0,174,176,24f15ee
+NVIDIA GeForce RTX 3090,yolo11n_640_fp16_rtx4090,fp16,1,M4 latency + work,599.2,630.8,-5.0,800.8,-25.2,174,176,24f15ee
+NVIDIA GeForce RTX 3090,yolo11n_640_fp16_rtx4090,fp16,4,M0 roofline (DRAM),793.8,1358.8,-41.6,1559.6,-49.1,174,176,24f15ee
+NVIDIA GeForce RTX 3090,yolo11n_640_fp16_rtx4090,fp16,4,M1 + L2,793.8,1358.8,-41.6,1559.6,-49.1,174,176,24f15ee
+NVIDIA GeForce RTX 3090,yolo11n_640_fp16_rtx4090,fp16,4,M2 + waves,848.6,1358.8,-37.5,1559.6,-45.6,174,176,24f15ee
+NVIDIA GeForce RTX 3090,yolo11n_640_fp16_rtx4090,fp16,4,M3 + fixed cost,1017.6,1358.8,-25.1,1559.6,-34.8,174,176,24f15ee
+NVIDIA GeForce RTX 3090,yolo11n_640_fp16_rtx4090,fp16,4,M4 latency + work,1160.2,1358.8,-14.6,1559.6,-25.6,174,176,24f15ee
+NVIDIA GeForce RTX 3090,yolo11n_640_fp16_rtx4090,fp16,16,M0 roofline (DRAM),3167.0,4385.8,-27.8,4629.4,-31.6,174,176,24f15ee
+NVIDIA GeForce RTX 3090,yolo11n_640_fp16_rtx4090,fp16,16,M1 + L2,3167.0,4385.8,-27.8,4629.4,-31.6,174,176,24f15ee
+NVIDIA GeForce RTX 3090,yolo11n_640_fp16_rtx4090,fp16,16,M2 + waves,3229.2,4385.8,-26.4,4629.4,-30.2,174,176,24f15ee
+NVIDIA GeForce RTX 3090,yolo11n_640_fp16_rtx4090,fp16,16,M3 + fixed cost,3398.2,4385.8,-22.5,4629.4,-26.6,174,176,24f15ee
+NVIDIA GeForce RTX 3090,yolo11n_640_fp16_rtx4090,fp16,16,M4 latency + work,3540.7,4385.8,-19.3,4629.4,-23.5,174,176,24f15ee
+NVIDIA GeForce RTX 3090,yolo11n_640_fp16_rtx4090,fp16,32,M0 roofline (DRAM),6331.5,8409.1,-24.7,8678.4,-27.0,174,176,24f15ee
+NVIDIA GeForce RTX 3090,yolo11n_640_fp16_rtx4090,fp16,32,M1 + L2,6331.5,8409.1,-24.7,8678.4,-27.0,174,176,24f15ee
+NVIDIA GeForce RTX 3090,yolo11n_640_fp16_rtx4090,fp16,32,M2 + waves,6421.4,8409.1,-23.6,8678.4,-26.0,174,176,24f15ee
+NVIDIA GeForce RTX 3090,yolo11n_640_fp16_rtx4090,fp16,32,M3 + fixed cost,6590.3,8409.1,-21.6,8678.4,-24.1,174,176,24f15ee
+NVIDIA GeForce RTX 3090,yolo11n_640_fp16_rtx4090,fp16,32,M4 latency + work,6732.9,8409.1,-19.9,8678.4,-22.4,174,176,24f15ee
+NVIDIA GeForce RTX 3090,yolo11n_640_int8_minmax_rtx4090,int8_minmax,1,M0 roofline (DRAM),120.0,526.0,-77.2,687.3,-82.5,161,161,24f15ee
+NVIDIA GeForce RTX 3090,yolo11n_640_int8_minmax_rtx4090,int8_minmax,1,M1 + L2,120.0,526.0,-77.2,687.3,-82.5,161,161,24f15ee
+NVIDIA GeForce RTX 3090,yolo11n_640_int8_minmax_rtx4090,int8_minmax,1,M2 + waves,163.6,526.0,-68.9,687.3,-76.2,161,161,24f15ee
+NVIDIA GeForce RTX 3090,yolo11n_640_int8_minmax_rtx4090,int8_minmax,1,M3 + fixed cost,318.1,526.0,-39.5,687.3,-53.7,161,161,24f15ee
+NVIDIA GeForce RTX 3090,yolo11n_640_int8_minmax_rtx4090,int8_minmax,1,M4 latency + work,448.5,526.0,-14.7,687.3,-34.7,161,161,24f15ee
+NVIDIA GeForce RTX 3090,yolo11n_640_int8_minmax_rtx4090,int8_minmax,4,M0 roofline (DRAM),475.4,1039.4,-54.3,1227.8,-61.3,161,161,24f15ee
+NVIDIA GeForce RTX 3090,yolo11n_640_int8_minmax_rtx4090,int8_minmax,4,M1 + L2,475.4,1039.4,-54.3,1227.8,-61.3,161,161,24f15ee
+NVIDIA GeForce RTX 3090,yolo11n_640_int8_minmax_rtx4090,int8_minmax,4,M2 + waves,505.0,1039.4,-51.4,1227.8,-58.9,161,161,24f15ee
+NVIDIA GeForce RTX 3090,yolo11n_640_int8_minmax_rtx4090,int8_minmax,4,M3 + fixed cost,659.6,1039.4,-36.5,1227.8,-46.3,161,161,24f15ee
+NVIDIA GeForce RTX 3090,yolo11n_640_int8_minmax_rtx4090,int8_minmax,4,M4 latency + work,790.0,1039.4,-24.0,1227.8,-35.7,161,161,24f15ee
+NVIDIA GeForce RTX 3090,yolo11n_640_int8_minmax_rtx4090,int8_minmax,16,M0 roofline (DRAM),1897.7,3026.9,-37.3,3248.4,-41.6,161,161,24f15ee
+NVIDIA GeForce RTX 3090,yolo11n_640_int8_minmax_rtx4090,int8_minmax,16,M1 + L2,1897.7,3026.9,-37.3,3248.4,-41.6,161,161,24f15ee
+NVIDIA GeForce RTX 3090,yolo11n_640_int8_minmax_rtx4090,int8_minmax,16,M2 + waves,1937.9,3026.9,-36.0,3248.4,-40.3,161,161,24f15ee
+NVIDIA GeForce RTX 3090,yolo11n_640_int8_minmax_rtx4090,int8_minmax,16,M3 + fixed cost,2092.4,3026.9,-30.9,3248.4,-35.6,161,161,24f15ee
+NVIDIA GeForce RTX 3090,yolo11n_640_int8_minmax_rtx4090,int8_minmax,16,M4 latency + work,2222.8,3026.9,-26.6,3248.4,-31.6,161,161,24f15ee
+NVIDIA GeForce RTX 3090,yolo11n_640_int8_minmax_rtx4090,int8_minmax,32,M0 roofline (DRAM),3794.1,5601.3,-32.3,5841.7,-35.1,161,161,24f15ee
+NVIDIA GeForce RTX 3090,yolo11n_640_int8_minmax_rtx4090,int8_minmax,32,M1 + L2,3794.1,5601.3,-32.3,5841.7,-35.1,161,161,24f15ee
+NVIDIA GeForce RTX 3090,yolo11n_640_int8_minmax_rtx4090,int8_minmax,32,M2 + waves,3849.6,5601.3,-31.3,5841.7,-34.1,161,161,24f15ee
+NVIDIA GeForce RTX 3090,yolo11n_640_int8_minmax_rtx4090,int8_minmax,32,M3 + fixed cost,4004.2,5601.3,-28.5,5841.7,-31.5,161,161,24f15ee
+NVIDIA GeForce RTX 3090,yolo11n_640_int8_minmax_rtx4090,int8_minmax,32,M4 latency + work,4134.6,5601.3,-26.2,5841.7,-29.2,161,161,24f15ee
