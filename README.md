@@ -54,6 +54,17 @@ INT8 tensor cores do about twice the math of FP16 (measured INT8 / FP16 GEMM rat
 [`ceilings.csv`](results/ceilings.csv)). Yet at batch 1 the INT8 network is only **1.20×** faster than FP16:
 **55%** of that ratio.
 
+A per-layer roofline (batch 1, TensorRT profiler times summed over layers; bound per layer = max(FLOPs / peak,
+DRAM bytes / bandwidth)) shows the layers run far above their bounds, so lowering the bounds barely moves them:
+
+| | Measured | Roofline bound | Math only |
+|---|---|---|---|
+| FP16 | 771 µs | 181 µs | 23 µs |
+| INT8 | 661 µs | 108 µs | 11 µs |
+
+Source: [`roofline/summary.csv`](results/roofline/summary.csv),
+[INT8 roofline plot](results/roofline/yolo11n_640_int8_minmax_rtx4090_roofline.png).
+
 ## Batching: from 55% to 71% of the INT8 math ratio
 
 Nsight Systems kernel traces (thread blocks per kernel, no hardware counters) show why: YOLO11n's convolutions are too
