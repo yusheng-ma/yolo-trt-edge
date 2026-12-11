@@ -130,13 +130,13 @@ def main() -> None:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)
-    plot(rows, out_dir / "perf_model.png", args.gpu)
+    plot(rows, out_dir / "perf_model.png", hw)
     for r in rows:
         print(f"{r['precision']:<12s} b{r['batch']:<3d} {r['model']:<20s} pred {r['predicted_us']:>8s} µs  "
               f"meas {r['measured_us']:>8s} µs  err {r['error_pct']:>7s}%")
 
 
-def plot(rows: list[dict], path: Path, gpu: str) -> None:
+def plot(rows: list[dict], path: Path, hw: dict) -> None:
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -146,7 +146,12 @@ def plot(rows: list[dict], path: Path, gpu: str) -> None:
     COLORS = ["#c6dbf5", "#9ec5f4", "#6da7ec", "#3987e5", "#184f95"]
     plt.rcParams.update({"font.size": 8.5, "axes.edgecolor": GRID, "text.color": INK, "axes.labelcolor": INK2,
                          "xtick.color": INK2, "ytick.color": INK2})
-    fig, axes = plt.subplots(1, 2, figsize=(11.5, 4.3), facecolor=SURFACE, sharey=True)
+    gpu = hw["gpu"]
+    fig = plt.figure(figsize=(11.5, 6.6), facecolor=SURFACE)
+    gs = fig.add_gridspec(2, 2, height_ratios=[4.3, 2.0], hspace=0.35)
+    axes = [fig.add_subplot(gs[0, 0])]
+    axes.append(fig.add_subplot(gs[0, 1], sharey=axes[0]))
+    axes[1].tick_params(labelleft=False)
     for ax, prec, title in zip(axes, ("fp16", "int8_minmax"), ("FP16", "INT8 (minmax)")):
         ax.set_facecolor(SURFACE)
         ax.grid(axis="y", color=GRID, lw=0.7)
@@ -172,10 +177,28 @@ def plot(rows: list[dict], path: Path, gpu: str) -> None:
     axes[1].legend(frameon=False, fontsize=7.5, loc="lower right")
     fig.suptitle(f"Analytical latency model on {gpu.replace('NVIDIA GeForce ', '')}: each model adds one term",
                  x=0.01, ha="left", fontsize=11, color=INK)
-    fig.text(0.01, 0.01, "Hardware parameters from microbenchmarks only (results/ceilings.csv); nothing fitted to "
+    fig.text(0.01, 0.005, "Hardware parameters from microbenchmarks only (results/ceilings.csv); nothing fitted to "
              "YOLO latency. Measured: results/batch/bench.csv. Source: results/perf_model/predictions.csv",
              fontsize=7, color=INK2)
-    fig.tight_layout(rect=(0, 0.03, 1, 0.94))
+    # the formulas behind each bar color
+    fx = fig.add_subplot(gs[1, :])
+    fx.axis("off")
+    c_us, a_us = hw["c_kernel"] * 1e6, hw["alpha"] * 1e6
+    lines = [
+        (r"latency $= \sum_i t_i$  over fused layers $i$;  $F_i$ FLOPs, $A_i$ activation bytes, $W_i$ weight bytes, "
+         r"$k_i$ kernels, $n_i$ thread blocks;  batch $B$ scales $F_i, A_i, n_i$", None),
+        (r"M0   $t_i = \max\left(F_i / P_{dtype},\ (A_i + W_i) / BW_{DRAM}\right)$", 0),
+        (r"M1   same, with $BW_{L2}$ when $A_i + W_i \leq$ L2 size", 1),
+        (r"M2   $t_i \leftarrow t_i / u_i$,   $u_i = n_i / (\lceil n_i / N_{SM} \rceil \, N_{SM})$   (SM fill)", 2),
+        (rf"M3   $t_i \leftarrow t_i + c\,k_i$,   $c$ = {c_us:.2f} µs (empty kernel, CUDA graph)", 3),
+        (rf"M4   $t_i = \alpha\,k_i + t_i^{{M2}}$,   $\alpha$ = {a_us:.2f} µs (tiny real FP16 GEMM kernel, CUDA graph)", 4),
+    ]
+    for j, (txt, ci) in enumerate(lines):
+        y = 0.95 - j * 0.17
+        if ci is not None:
+            fx.add_patch(plt.Rectangle((0.0, y - 0.07), 0.012, 0.11, color=COLORS[ci], transform=fx.transAxes))
+        fx.text(0.02 if ci is not None else 0.0, y, txt, transform=fx.transAxes, fontsize=9, color=INK, va="center")
+    fig.subplots_adjust(left=0.06, right=0.99, top=0.9, bottom=0.05, wspace=0.05)
     fig.savefig(path, dpi=150, facecolor=SURFACE)
 
 
