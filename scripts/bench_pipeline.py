@@ -104,7 +104,7 @@ def plot(path, gpu: str) -> None:
             x = gi + (mi - 1.5) * 0.2
             ax.bar(x, v, width=0.19, color=COL[key], label=LAB[key] if gi == 0 else None, zorder=2)
             ax.text(x, v + 15, f"{v:,.0f}", ha="center", va="bottom", fontsize=7, color=INK)
-    prec = lambda e: "FP16" if "fp16" in e else "INT8"
+    prec = lambda e: "Mixed INT8/FP16 (ILP)" if "mix" in e else "FP16" if "fp16" in e else "INT8"
     ax.set_xticks(range(len(groups)), [f"{prec(e)}\n{'raw frames' if s == 'raw' else 'JPEG decode in loop'}"
                                        for e, s in groups], fontsize=8.5)
     ax.set_ylabel("frames / s (batch 1)")
