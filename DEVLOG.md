@@ -167,7 +167,7 @@
 - Next: wrap up Part C (methods A–D on one Pareto plot from measured configs, boundary-aware ILP, verify 1–2 predicted points), then W3.
 
 ## 2026-12-11 — Full-val re-eval of the leave-one-FP16 sweep; first measured mixed configs
-- Done: `scripts/eval_full.sh` re-evaluated the 20 leave-one-FP16 engines + all-INT8 and FP16 references on all 5000 val2017 images; `plot_sensitivity.py` now plots full-val recovery when `eval_full.csv` exists. `scripts/measure_mixed.py` builds configs with chosen groups FP16 (all else INT8), full mAP + run_benchmark, all-INT8 latency re-measured at start/end. Measured four greedy-order prefixes on Aggron (RTX 4090, idle).
+- Done: `scripts/eval_full.sh` re-evaluated the 20 leave-one-FP16 engines + all-INT8 and FP16 references on all 5000 val2017 images; `plot_sensitivity.py` now plots full-val recovery when `eval_full.csv` exists. `scripts/measure_mixed.py` builds configs with chosen groups FP16 (all else INT8), full mAP + run_benchmark, all-INT8 latency re-measured at start/end. Measured four greedy-order prefixes on an idle RTX 4090.
 - Numbers (RTX 4090; full val2017):
   - References (results/sensitivity_loo/eval_full.csv, commits 99d179d / 407c742): all-INT8 0.3727, FP16 0.3930 → −2.03 points.
   - Full-val recovery per group (results/sensitivity_loo/sensitivity.csv, commit 407c742): model.23 rest +0.48, model.10 +0.23, model.4 +0.15, model.9 +0.13, model.23 box +0.11; the other 15 groups −0.07..+0.08 (subset had −0.36..+0.23). Sum of singles +1.11.
