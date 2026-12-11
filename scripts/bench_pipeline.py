@@ -23,7 +23,7 @@ import pynvml
 import common as C
 from run_benchmark import NvmlSampler, gpu_processes
 
-FIELDS = ["date", "commit", "engine", "source", "post", "mode", "frames", "fps", "us_per_frame", "mean_latency_us",
+FIELDS = ["date", "commit", "engine", "source", "post", "batch", "mode", "frames", "fps", "us_per_frame", "mean_latency_us",
           "mean_detections", "overflow_frames", "gpu", "sm_clock_mhz_median", "mem_clock_mhz_median", "temp_c_max", "power_w_median",
           "clocks_locked", "driver", "note"]
 
@@ -34,6 +34,8 @@ def main() -> None:
     ap.add_argument("--n", type=int, default=500)
     ap.add_argument("--warmup", type=int, default=20)
     ap.add_argument("--note", default="")
+    ap.add_argument("--batches", type=int, nargs="+", default=[1],
+                    help="engine batch sizes (B camera streams per network run); >1 runs raw frames only")
     args = ap.parse_args()
     if not os.environ.get("CUDA_VISIBLE_DEVICES", "").isdigit():
         raise SystemExit("Set CUDA_VISIBLE_DEVICES to exactly one GPU index (shared server policy).")
@@ -41,18 +43,23 @@ def main() -> None:
     h = pynvml.nvmlDeviceGetHandleByIndex(int(os.environ["CUDA_VISIBLE_DEVICES"]))
     gpu = pynvml.nvmlDeviceGetName(h)
     gpu = gpu.decode() if isinstance(gpu, bytes) else gpu
-    ims = sorted(json.load(open(C.COCO_ANN))["images"], key=lambda i: i["id"])[: args.warmup + args.n]
+    bmax = max(args.batches)
+    n_list = (args.warmup + bmax - 1) // bmax * bmax + (args.n + bmax - 1) // bmax * bmax
+    ims = sorted(json.load(open(C.COCO_ANN))["images"], key=lambda i: i["id"])[:n_list]
     raw = C.DATA / "bench"
     raw.mkdir(parents=True, exist_ok=True)
     stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
     lst = raw / f"pipeline_list_{stamp}.txt"
     lst.write_text("".join(f"{i['id']} {C.COCO_IMAGES / i['file_name']}\n" for i in ims))
-    out = C.REPO / "results/pipeline/pipeline_post.csv"  # pipeline.csv (19d17e3) predates the post column
+    # pipeline.csv (19d17e3) predates the post column, pipeline_post.csv (18e2186, b8af200) the batch column
+    out = C.REPO / "results/pipeline/pipeline_batch.csv"
     out.parent.mkdir(parents=True, exist_ok=True)
 
-    for prec in args.precisions:
-        stem = f"yolo11n_640_{prec}_{C.gpu_tag(gpu)}"
-        for source, post in (("raw", "cpu"), ("raw", "gpu"), ("jpeg", "cpu"), ("jpeg", "gpu")):
+    runs = [(b, p, src, post) for b in args.batches for p in args.precisions
+            for src, post in ((("raw", "cpu"), ("raw", "gpu"), ("jpeg", "cpu"), ("jpeg", "gpu")) if b == 1
+                              else (("raw", "cpu"), ("raw", "gpu")))]
+    for batch, prec, source, post in runs:
+            stem = f"yolo11n_640{'' if batch == 1 else f'_b{batch}'}_{prec}_{C.gpu_tag(gpu)}"
             if gpu_processes(h):
                 raise SystemExit(f"GPU busy (pids {gpu_processes(h)}); stopping.")
             tmp = raw / f"pipeline_{stem}_{source}_{post}_{stamp}.csv"
@@ -68,7 +75,7 @@ def main() -> None:
                     "sm_clock_mhz_median": int(np.median(st[:, 0])), "mem_clock_mhz_median": int(np.median(st[:, 1])),
                     "temp_c_max": int(st[:, 2].max()), "power_w_median": f"{np.median(st[:, 3]):.1f}",
                     "clocks_locked": False, "driver": pynvml.nvmlSystemGetDriverVersion(),
-                    "note": (args.note + "; batch 1, conf 0.25, CUDA graph").lstrip("; ")}
+                    "note": (args.note + "; conf 0.25, CUDA graph, batch = camera streams per run").lstrip("; ")}
             new = not out.exists()
             with out.open("a", newline="") as f:
                 w = csv.DictWriter(f, fieldnames=FIELDS)
@@ -119,9 +126,9 @@ def plot(path, gpu: str) -> None:
                  "and CPU/GPU overlap", loc="left", fontsize=10, color=INK)
     fig.text(0.01, 0.01, "Upload + fused letterbox + network (CUDA graph) on the GPU; NMS (conf 0.25) on the CPU.\n"
              "CPU scan: download the full 2.8 MB head output. GPU filter: threshold on the GPU, download only "
-             "candidates. Source: results/pipeline/pipeline_post.csv", fontsize=7, color=INK2)
+             f"candidates. Source: results/pipeline/{path.name}", fontsize=7, color=INK2)
     fig.tight_layout(rect=(0, 0.07, 1, 1))
-    fig.savefig(path.parent / "pipeline_post.png", dpi=150, facecolor=SURFACE)
+    fig.savefig(path.with_suffix(".png"), dpi=150, facecolor=SURFACE)
 
 
 if __name__ == "__main__":
