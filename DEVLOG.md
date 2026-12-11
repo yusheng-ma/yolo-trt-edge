@@ -1,5 +1,10 @@
 # DEVLOG
 
+## 2026-12-11 — W4: README rewritten as the project write-up; summary table; privacy check
+- Done: README rewritten (blog style: two overview tables of cumulative speedups, then one section per technique with its figure, numbers, sources and commits; reproduce, limitations, related work). `analysis/summary_table.py` builds the headline RTX 4090 table from named CSV rows (results/summary.csv, summary.md). Privacy scan of all tracked files, PNG metadata, commit messages and history: one machine name in a DEVLOG line (fixed in a60c688); it remains in local, unpushed history by decision (rewriting would invalidate every recorded commit hash). Interactive visualization skipped (stretch).
+- Numbers: none new; all README numbers are links to existing results/ rows (paths and commits checked by script).
+- Next: review README; decide when to make the repository public.
+
 ## 2026-12-11 — W3-6 (part 2): RTX 3090 predicted before measuring; what-if studies
 - Done: measured RTX 3090 ceilings (`analysis/ceilings.py` on the 3090 node), then committed the model's 3090 prediction (results/perf_model/prediction_before_measuring_rtx3090.csv, commit c821f26) before any CUDA-graph YOLO run on that GPU. Model inputs: 3090 microbenchmarks + the RTX 4090 engine structure; no YOLO latency. (A W1 plain-launch 3090 number existed: 800.8 µs FP16 batch 1, results/benchmark.csv, 5b70fec.) Then built 3090 engines (FP16 / INT8 minmax with the same calibration cache, batch 1/4/16/32) and ran `bench_graph.py`. `analysis/what_if.py`: one hardware parameter at a time with M4.
 - Numbers:
