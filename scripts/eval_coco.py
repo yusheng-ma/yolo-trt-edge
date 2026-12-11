@@ -167,7 +167,7 @@ def main() -> None:
     if args.limit and (args.csv is None or args.csv.resolve() == main_csv):
         print("--limit set without a separate --csv: not writing")
         return
-    args.csv = args.csv or main_csv
+    args.csv = (args.csv or main_csv).resolve()
     args.csv.parent.mkdir(parents=True, exist_ok=True)
     new = not args.csv.exists()
     with args.csv.open("a", newline="") as f:
