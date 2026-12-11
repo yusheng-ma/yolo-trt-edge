@@ -1,0 +1,13 @@
+method,budget_drop_points,need_recovery_points,feasible,fp16_groups,n_groups,pred_recovery_points,pred_mAP50_95,pred_cost_us
+B sensitivity,1.75,0.28,True,m23_rest,1,0.48,0.3775,6.5
+C cost,1.75,0.28,True,m10 m09,2,0.36,0.3763,4.0
+D ILP,1.75,0.28,True,m10 m09,2,0.36,0.3763,4.0
+B sensitivity,1.5,0.53,True,m23_rest m10,2,0.71,0.3798,8.0
+C cost,1.5,0.53,True,m23_rest m10 m09 m17,4,0.84,0.3811,14.7
+D ILP,1.5,0.53,True,m23_rest m10,2,0.71,0.3798,8.0
+B sensitivity,1.25,0.78,True,m23_rest m10 m04,3,0.86,0.3813,18.6
+C cost,1.25,0.78,True,m23_rest m10 m09 m17,4,0.84,0.3811,14.7
+D ILP,1.25,0.78,True,m23_rest m10 m09,3,0.84,0.3811,10.5
+B sensitivity,1.0,1.03,True,m23_rest m10 m04 m09 m23_box,5,1.1,0.3837,41.0
+C cost,1.0,1.03,True,m23_rest m10 m04 m09 m23_box m13 m16 m06 m22 m17 m02 m08 m01 m05 m19 m20 m03 m00 m07,19,1.09,0.3836,185.4
+D ILP,1.0,1.03,True,m23_rest m10 m04 m09 m16,5,1.04,0.3831,32.6

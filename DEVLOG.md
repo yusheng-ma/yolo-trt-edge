@@ -1,5 +1,17 @@
 # DEVLOG
 
+## 2026-12-11 — Part C: method comparison (B sensitivity / C cost / D ILP), every choice measured
+- Done: `analysis/select_mixed.py` picks the FP16 groups (rest INT8) for drop budgets 1.75 / 1.5 / 1.25 / 1.0 points vs. FP16, from the full-val leave-one-FP16 recovery and latency cost: B = largest recovery first, C = cheapest first, D = ILP (`scipy.optimize.milp`, min added latency s.t. recovery ≥ need). All 9 distinct configs built and measured (`measure_mixed.py`: full val2017 + run_benchmark). `analysis/plot_pareto.py`: mAP vs. latency relative to the all-INT8 engine of the same benchmark session, predicted (additive) vs. measured. scipy 1.17.1 added to the env.
+- Numbers (RTX 4090; results/mixed/selection.csv, pareto.csv, pareto.png, eval.csv, bench.csv; commit 8067b4f, earlier configs 407c742; FP16 0.3930):
+  - Additive prediction holds for ≤ 5 groups: mAP error −0.20..+0.02 points, latency error −5.5..+2.2 µs (8 configs).
+  - D (ILP) is never worse than B or C at the same budget: 1.25 → {23 rest, 10, 9} 0.3810 at +10.2 µs (B: 0.3799 at +19.9, misses the budget; C: 0.3813 at +14.0).
+  - Budget 1.0 (< 1 point) is missed by every PTQ selection that keeps INT8 worthwhile: ILP {23 rest, 10, 4, 9, 16} 0.3823 (−1.07) at +30.4 µs; B 0.3817 at +35.5 µs. C keeps 19 groups FP16: 0.3918 but +91.8 µs, slower than plain FP16 (+80 µs).
+  - {10, 9} in FP16 is faster than all-INT8 (−2.4 µs) and +0.38 points: model.10 (attention) pays more in reformats than INT8 saves.
+- Problems / surprises:
+  - Additivity breaks only at the large end (19 groups: predicted +185 µs / 0.3836, measured +92 µs / 0.3918) — consistent with the earlier sweeps: boundary cost depends on how many FP16↔INT8 boundaries exist, not on a per-group sum.
+  - TensorRT's own precision choice (implicit minmax) stays on the Pareto front at low latency (0.3790, −9 µs vs. all-INT8).
+- Next: W3 — C++ runtime, fused preprocessing, CUDA Graph, Nsight Systems, perf-model validation.
+
 ## 2026-12-11 — Time-boxed check: ModelOpt INT8 PTQ (explicit Q/DQ)
 - Done: separate env `edge-yolo-modelopt` (env/modelopt.yml; nvidia-modelopt 0.49.0, CPU torch) because ModelOpt pins onnx 1.21 and pulls onnxruntime-gpu + cupy-cuda13x, which conflict with the main env. `dump_calib.py` (same 512 train2017 images and letterbox as the TensorRT calibrators) → `quantize_modelopt.py` (Q/DQ ONNX, CPU calibration, 4 cores, ~40 s) → `build_engine.py --calib qdq` (explicit quantization) in the main env. ModelOpt 0.49 INT8 offers only `max` and `entropy` calibration (no percentile).
 - Numbers (RTX 4090, full val2017, same benchmark session; results/modelopt/eval.csv, bench.csv; commit d861a5c):

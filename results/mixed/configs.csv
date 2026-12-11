@@ -3,3 +3,9 @@ mix_m23_rest,m23_rest,^(?!(?:/model\.23/(?!cv2\.|cv3\.))),82,28,obey (7 depthwis
 mix_m23_rest+m10,m23_rest m10,^(?!(?:/model\.23/(?!cv2\.|cv3\.)|/model\.10/)),80,60,obey,74,407c742
 mix_m23_rest+m10+m09,m23_rest m10 m09,^(?!(?:/model\.23/(?!cv2\.|cv3\.)|/model\.10/|/model\.9/)),78,70,obey,72,407c742
 mix_m23_rest+m10+m09+m04,m23_rest m10 m09 m04,^(?!(?:/model\.23/(?!cv2\.|cv3\.)|/model\.10/|/model\.9/|/model\.4/)),74,86,obey,68,407c742
+mix_m10+m09,m10 m09,^(?!(?:/model\.10/|/model\.9/)),79,42,obey,72,8067b4f
+mix_m23_rest+m10+m09+m17,m23_rest m10 m09 m17,^(?!(?:/model\.23/(?!cv2\.|cv3\.)|/model\.10/|/model\.9/|/model\.17/)),77,73,obey,71,8067b4f-dirty
+mix_m23_rest+m10+m04,m23_rest m10 m04,^(?!(?:/model\.23/(?!cv2\.|cv3\.)|/model\.10/|/model\.4/)),76,76,obey,70,8067b4f-dirty
+mix_m23_rest+m10+m04+m09+m23_box,m23_rest m10 m04 m09 m23_box,^(?!(?:/model\.23/(?!cv2\.|cv3\.)|/model\.10/|/model\.4/|/model\.9/|/model\.23/cv2\.)),65,107,obey,62,8067b4f-dirty
+mix_m23_rest+m10+m04+m09+m23_box+m13+m16+m06+m22+m17+m02+m08+m01+m05+m19+m20+m03+m00+m07,m23_rest m10 m04 m09 m23_box m13 m16 m06 m22 m17 m02 m08 m01 m05 m19 m20 m03 m00 m07,^(?!(?:/model\.23/(?!cv2\.|cv3\.)|/model\.10/|/model\.4/|/model\.9/|/model\.23/cv2\.|/model\.13/|/model\.16/|/model\.6/|/model\.22/|/model\.17/|/model\.2/|/model\.8/|/model\.1/|/model\.5/|/model\.19/|/model\.20/|/model\.3/|/model\.0/|/model\.7/)),15,291,obey,12,8067b4f-dirty
+mix_m23_rest+m10+m04+m09+m16,m23_rest m10 m04 m09 m16,^(?!(?:/model\.23/(?!cv2\.|cv3\.)|/model\.10/|/model\.4/|/model\.9/|/model\.16/)),70,102,obey,64,8067b4f-dirty
