@@ -2,8 +2,8 @@
 """Frames per second of the C++ pipeline: serial vs. CPU/GPU overlapped (cpp/build/bench_pipeline).
 
 Runs both frame sources (raw: decoded before timing, like ISP frames; jpeg: stb decode in the loop)
-for each precision, records the GPU state, appends to results/pipeline/pipeline.csv and plots
-results/pipeline/pipeline.png. Post-processing at conf 0.25 (deployment threshold).
+for each precision, records the GPU state, appends to results/pipeline/pipeline_post.csv and plots
+results/pipeline/pipeline_post.png. Post-processing at conf 0.25 (deployment threshold).
 
 Example:
     CUDA_VISIBLE_DEVICES=0 python scripts/bench_pipeline.py --n 500
@@ -47,7 +47,7 @@ def main() -> None:
     stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
     lst = raw / f"pipeline_list_{stamp}.txt"
     lst.write_text("".join(f"{i['id']} {C.COCO_IMAGES / i['file_name']}\n" for i in ims))
-    out = C.REPO / "results/pipeline/pipeline.csv"
+    out = C.REPO / "results/pipeline/pipeline_post.csv"  # pipeline.csv (19d17e3) predates the post column
     out.parent.mkdir(parents=True, exist_ok=True)
 
     for prec in args.precisions:
@@ -118,9 +118,9 @@ def plot(path, gpu: str) -> None:
                  "and CPU/GPU overlap", loc="left", fontsize=10, color=INK)
     fig.text(0.01, 0.01, "Upload + fused letterbox + network (CUDA graph) on the GPU; NMS (conf 0.25) on the CPU. "
              "CPU scan: download the full head output. GPU filter: download only candidates. "
-             "Source: results/pipeline/pipeline.csv", fontsize=7, color=INK2)
+             "Source: results/pipeline/pipeline_post.csv", fontsize=7, color=INK2)
     fig.tight_layout(rect=(0, 0.04, 1, 1))
-    fig.savefig(path.parent / "pipeline.png", dpi=150, facecolor=SURFACE)
+    fig.savefig(path.parent / "pipeline_post.png", dpi=150, facecolor=SURFACE)
 
 
 if __name__ == "__main__":
